@@ -1,10 +1,10 @@
 'use strict';
 (() => {
   const $ = id => document.getElementById(id), canvas = $('view'), info = $('info');
-  let renderer, land, parts, world, pose, phase = 0, turn = 0, tilt = 0;
+  let foeParts, match = null, near, pickups = [], kit, renderer, land, parts, world, pose, phase = 0, turn = 0, tilt = 0;
   const build = () => {
     renderer = new Renderer(canvas); world = buildWorld();
-    land = renderer.upload(world.mesh); parts = buildParts(renderer);
+    land = renderer.upload(world.mesh); parts = buildParts(renderer); foeParts = buildParts(renderer, [.75,.2,.18]);
   };
   const gunMesh = {}, arms = newArms(), targets = makeTargets(), pops = [];
   let dummy, spark, flash = 0, mark = 0, impact;
@@ -23,6 +23,8 @@
     });
     dummy = solidMesh(m => { m.box(0,0,0, .3,.9,.3, [.45,.3,.18]); m.box(0,.9,0, 1,.95,.4, [.9,.25,.2]);
       m.box(0,1.15,.22, .45,.45,.05, [1,1,1]); m.box(0,1.15,-.22, .45,.45,.05, [1,1,1]); m.box(0,1.85,0, .55,.55,.55, [.95,.8,.4]); });
+    kit = {health: solidMesh(m => { m.box(0,0,0, 1,.7,1, [1,1,1]); m.box(0,.7,0, .7,.06,.22, [.9,.15,.15]); m.box(0,.7,0, .22,.07,.7, [.9,.15,.15]); }),
+      fuel: solidMesh(m => { m.box(0,0,0, .8,1,.5, [.95,.5,.1]); m.box(0,1,0, .3,.2,.3, [.2,.2,.2]); })};
     spark = solidMesh(m => m.box(0,-.12,0, .24,.24,.24, [1,.85,.2]));
   };
   const note = (point, text) => {
@@ -68,7 +70,7 @@
     for (const g of targets) if (g.dead) { g.dead = Math.max(0, g.dead-dt); if (!g.dead) g.hp = 100; }
   };
   const scene = (eye, yaw, pitch, hipY, dt) => {
-    for (const g of targets) if (!g.dead) renderer.mesh(dummy, at(g.x,g.y,g.z));
+    for (const g of survival() ? [] : targets) if (!g.dead) renderer.mesh(dummy, at(g.x,g.y,g.z));
     const w = arms.swing ? BLADES[arms.last] : GUNS[arms.i];
     const swing = arms.swing ? arms.swing*w.rate*1.6 - .5 : 0;
     const hold = input.third ? M.mul(at(p.x,hipY+.6,p.z,0,yaw), at(.5,0,-.95,pitch+swing))
@@ -88,6 +90,51 @@
     const g = GUNS[arms.i];
     $('ammo').textContent = g.name + '  ' + (arms.reload ? 'reloading' : arms.ammo[arms.i] + ' / ' + g.mag);
   };
+  const survival = () => match && match.mode === 'survival';
+  window.startMatch = (mode, level, minutes) => {
+    match = newMatch(mode, level, minutes); near = near || makeGrid(world.solids);
+    Object.assign(p, newPlayer()); Object.assign(arms, newArms()); pickups = []; pose = null;
+    targets.length = 0;
+    if (mode === 'free') targets.push(...makeTargets());
+    else for (let i = 0; i < 3; i++) targets.push(spawnEnemy(level, p, near));
+  };
+  const enemies = dt => {
+    for (let i = targets.length-1; i >= 0; i--) {
+      const e = targets[i];
+      if (e.dead) {
+        targets.splice(i,1); match.kills++; match.score += ENEMY[match.level].points;
+        if (Math.random() < .6) pickups.push({x:e.x, y:e.y, z:e.z, type: Math.random() < .7 ? 'health' : 'fuel'});
+        continue;
+      }
+      const d = tickEnemy(e, p, match.level, dt, world.solids, near);
+      if (e.shot > .07) play('rifle');
+      if (d) { p.health = Math.max(0, p.health-d); document.body.classList.add('ouch');
+        setTimeout(() => document.body.classList.remove('ouch'), 150); if (navigator.vibrate) navigator.vibrate(40); }
+      if (e.stuck > 4) targets[i] = spawnEnemy(match.level, p, near);
+    }
+    if (targets.length < Math.min(10, 3 + (match.kills/4|0)) && (match.wait += dt) > 2) {
+      match.wait = 0; targets.push(spawnEnemy(match.level, p, near));
+    }
+    for (let i = pickups.length-1; i >= 0; i--) {
+      const k = pickups[i];
+      if (Math.hypot(k.x-p.x, k.z-p.z) < 1.8 && Math.abs(k.y-p.y) < 2) {
+        if (k.type === 'health') p.health = Math.min(100, p.health+35); else p.fuel = 100;
+        play('reload'); pickups.splice(i,1);
+      }
+    }
+  };
+  const drawFoes = () => {
+    for (const k of pickups) renderer.mesh(kit[k.type], at(k.x,k.y+.2,k.z,0,performance.now()/600));
+    if (!survival()) return;
+    for (const e of targets) {
+      if (Math.hypot(e.x-p.x, e.z-p.z) > 130) continue;
+      const o = targetPose(e, e.phase, 1); o.ar = 1.5; o.er = .1; o.al = 1.25; o.el = .5;
+      const hip = drawPerson(renderer, foeParts, e, o, 0, 0);
+      const gun = M.mul(at(e.x,hip+.6,e.z,0,e.yaw), at(.5,0,-.95));
+      renderer.mesh(gunMesh['Ranger Rifle'], gun);
+      if (e.shot > 0) renderer.mesh(spark, M.mul(gun, at(0,0,-1.2)));
+    }
+  };
   try { build(); buildArms(); } catch (e) { info.textContent = 'Graphics could not start: ' + e.message; return; }
   const p = newPlayer(), input = makeInput(canvas);
   canvas.addEventListener('webglcontextlost', e => e.preventDefault());
@@ -98,7 +145,8 @@
   };
   let last = performance.now(), frames = 0, since = last;
   function loop(now) {
-    const dt = Math.max(0, Math.min((now-last)/1000, .05)); last = now;
+    const paused = EDITING || !match || match.over;
+    const dt = paused ? 0 : Math.max(0, Math.min((now-last)/1000, .05)); last = now;
     input.lookX *= SETTINGS.look; input.lookY *= SETTINGS.look;
     const limit = v => Math.max(-1.3, Math.min(1.3, v));
     if (input.free) {   // turn the head only
@@ -136,6 +184,8 @@
       at_ = pivot.map((v,i) => v+dir[i]*8);
     }
     combat(eye, M.norm(M.sub(at_, eye)), head, dt);
+    if (survival() && !match.over) enemies(dt);
+    if (match && !match.over) { tickMatch(match, dt, p.health); if (match.over) showResults(match); }
     renderer.begin(eye, at_, 130);
     renderer.mesh(land);
     let hipY = p.y + 1.1;
@@ -144,11 +194,11 @@
       if (!arms.swing) { o.al = 1.25+pitch; o.el = .5; }
       if (!near) hipY = drawPerson(renderer, parts, p, o, Math.max(-1.4, Math.min(1.4, turn)), pitch*.6);
     }
-    scene(eye, yaw, pitch, hipY, dt);
+    drawFoes(); scene(eye, yaw, pitch, hipY, dt);
     $('hp').style.width = p.health+'%'; $('st').style.width = p.stamina+'%'; $('fu').style.width = p.fuel+'%';
     frames++;
     if (now-since > 500) {
-      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.7.0';
+      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.8.0' + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
       frames = 0; since = now;
     }
     requestAnimationFrame(loop);

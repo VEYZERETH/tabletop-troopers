@@ -4,8 +4,8 @@ const at = (x,y,z,rx=0,ry=0,k=1) => {
   const a=Math.cos(rx), b=Math.sin(rx), c=Math.cos(ry), s=Math.sin(ry);
   return M.mul([c,0,-s,0, 0,1,0,0, s,0,c,0, x,y,z,1], [k,0,0,0, 0,a,b,0, 0,-b,a,0, 0,0,0,1]);
 };
-function buildParts(renderer) {
-  const shirt=[.22,.45,.32], pants=[.2,.25,.34], skin=[.82,.6,.45], dark=[.12,.1,.1];
+function buildParts(renderer, shirt=[.22,.45,.32]) {
+  const pants=[.2,.25,.34], skin=[.82,.6,.45], dark=[.12,.1,.1];
   const make = f => { const m = new Mesh(); f(m); return renderer.upload(m); };
   const limb = (r, col, endCol, endH) => make(m => {
     m.cone(0,-.55,0, r*.8,.6, col, r, 7);

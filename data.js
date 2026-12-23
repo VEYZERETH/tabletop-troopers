@@ -11,3 +11,10 @@ const WEAPONS = [
  ['Ruler Sword','melee',45,2,0,0,3.4,0,0,1.15],
  ['Frying Pan','melee',65,1.2,0,0,3,0,0,1.08]
 ].map(r => Object.fromEntries('name type damage rate mag reload range spread recoil speed'.split(' ').map((k,i)=>[k,r[i]])));
+
+// Enemy levels. aim = error (bigger misses more), react = seconds, rate = shots per second.
+const ENEMY = {
+  easy:  {aim:.16, react:1.2, health:60,  speed:4.5, damage:5, rate:.9, points:100},
+  medium:{aim:.09, react:.7,  health:100, speed:6,   damage:7, rate:1.4, points:200},
+  hard:  {aim:.045,react:.35, health:140, speed:7.5, damage:9, rate:2,  points:300}
+};

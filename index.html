@@ -30,6 +30,9 @@ p{margin:4px 0;font-size:.85rem}
 #gear{position:fixed;right:110px;top:calc(env(safe-area-inset-top) + 8px);border:0;border-radius:8px;padding:8px 10px;background:#22303ccc;color:#fff}
 #panel{position:fixed;left:50%;top:60px;transform:translateX(-50%);width:230px;padding:10px 14px;border-radius:12px;background:#22303cee;color:#fff;font-size:.8rem;z-index:5}
 #panel[hidden]{display:none}#panel input{width:100%}#panel button{margin-top:6px;padding:8px 14px}
+#menu{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:0 15%;overflow:auto;background:#22303cee;color:#fff}
+#menu[hidden]{display:none}#menu h2{margin:0}#menu select,#menu button{padding:10px;font:inherit;width:100%}#result{white-space:pre-line;margin:0}
+.ouch canvas{filter:sepia(1) saturate(4) hue-rotate(-40deg)}
 #stick{display:none;position:fixed;width:110px;height:110px;margin:-55px;border-radius:50%;background:#fff4;pointer-events:none}
 #stick i{position:absolute;left:30px;top:30px;width:50px;height:50px;border-radius:50%;background:#fffc}
 #dot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 2px #000;pointer-events:none}
@@ -55,7 +58,12 @@ p{margin:4px 0;font-size:.85rem}
 <label>Button size<input id="size" type="range" min="48" max="130"></label>
 <label>Look sensitivity<input id="look" type="range" min=".4" max="2.5" step=".1"></label>
 <label>Fire stick turn speed<input id="turn" type="range" min="1" max="5" step=".2"></label>
-<button id="reset">Reset layout</button> <button id="done">Done</button></div>
+<button id="reset">Reset layout</button> <button id="done">Done</button> <button id="quit">Quit to menu</button></div>
+<div id="menu"><h2>Tabletop Troopers</h2><p id="result"></p>
+<label>Mode <select id="mode"><option value="survival">Survival</option><option value="free">Free roam practice</option></select></label>
+<label>Enemies <select id="level"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>
+<label>Match time: <b id="mins"></b><input id="minutes" type="range" min="1" max="60" style="width:100%"></label>
+<button id="start">Start</button></div>
 <button id="full">Full screen</button>
 <script src="data.js"></script>
 <script src="combat.js"></script>
@@ -66,6 +74,8 @@ p{margin:4px 0;font-size:.85rem}
 <script src="anim.js"></script>
 <script src="settings.js"></script>
 <script src="input.js"></script>
+<script src="ai.js"></script>
+<script src="modes.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

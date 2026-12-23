@@ -36,7 +36,7 @@ function stepPlayer(p, i, dt, solids) {
   } else if (p.grounded) p.fuel = Math.min(100, p.fuel + P.refill*dt);
   if (i.jump && p.grounded && !p.crouched) p.vy = P.jump;
   if (!p.flying) p.vy = Math.max(-30, p.vy - P.gravity*dt);
-  const speed = p.crouched ? P.crouch : !p.grounded ? P.fly : p.running ? P.sprint : P.walk*(p.mult||1);
+  const speed = p.crouched ? P.crouch : !p.grounded ? P.fly*(p.air||1) : p.running ? P.sprint : P.walk*(p.mult||1);
   const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
   const fast = 8 + (P.slideSpeed-8)*p.slide/P.slideTime;
   const vx = p.slide ? p.sx*fast : (i.mx*c - i.mz*s)*k*speed;
