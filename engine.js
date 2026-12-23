@@ -85,15 +85,20 @@ class Renderer {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.data), gl.STATIC_DRAW);
     return {buf, count: mesh.data.length / 9};
   }
-  draw(model, eye, target) {
+  begin(eye, target, fog) {
     const gl = this.gl, c = this.canvas;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const w = Math.round(c.clientWidth*dpr), h = Math.round(c.clientHeight*dpr);
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.uniformMatrix4fv(this.uM, false, M.mul(M.perspective(.8, w/h, 2, 1500), M.lookAt(eye, target)));
-    gl.uniform1f(this.uF, Math.hypot(...M.sub(eye, target)) * 1.1);
+    const fov = w < h ? 1.15 : .95;
+    this.vp = M.mul(M.perspective(fov, w/h, .3, 900), M.lookAt(eye, target));
+    gl.uniform1f(this.uF, fog);
+  }
+  mesh(model, place) {
+    const gl = this.gl;
+    gl.uniformMatrix4fv(this.uM, false, place ? M.mul(this.vp, place) : this.vp);
     gl.bindBuffer(gl.ARRAY_BUFFER, model.buf);
     this.attr.forEach((a,i) => {
       gl.enableVertexAttribArray(a);

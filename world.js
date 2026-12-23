@@ -42,6 +42,7 @@ function buildWorld() {
     m.quad([l,h,b],[r,h,b],[r,t,z],[l,t,z], roof, c);
     m.tri([l,h,f],[l,h,b],[l,t,z], wall, c); m.tri([r,h,f],[r,h,b],[r,t,z], wall, c);
     m.box(x,0,z+d/2, 1.4,2.4,.15, [.3,.2,.15]);
+    for (const [y,k] of [[h,.7],[h*1.25,.3]]) solids.push({x,y,z,w,h:h*.25,d:d*k});
   };
   const tower = (x,z) => {
     const w=rnd(8,13), d=rnd(8,13), h=rnd(10,30);
@@ -92,6 +93,7 @@ function buildWorld() {
     solid(x,0,z, s,s*.5,s, [.55,.6,.68]);
     m.cone(x,s*.5,z, s*.75,s, [.6,.65,.74], s*.25);
     m.cone(x,s*1.5,z, s*.25,s*.35, [.97,.98,1]);
+    solids.push({x,y:s*.5,z,w:s*.75,h:s,d:s*.75});
   }
   scatter(0,-100,7,6,(x,z)=>house(x,z,[.55,.36,.24],[.95,.97,1]));
   scatter(0,-100,35,2,pine(true));
