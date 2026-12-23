@@ -120,14 +120,17 @@
     const head = [p.x, p.y + (p.crouched ? 1.3 : 2.1), p.z];
     let eye = head, at_ = head.map((v,i) => v+dir[i]);
     if (input.third) {
-      const pivot = [head[0], head[1]+1.2, head[2]];
-      for (let d = .5; d <= 9; d += .5) {
+      const indoors = world.solids.some(s => s.y > p.y+2 && s.y < p.y+5 &&
+        Math.abs(p.x-s.x) < s.w/2 && Math.abs(p.z-s.z) < s.d/2);
+      const pivot = [head[0], head[1]+(indoors ? .7 : 1.2), head[2]];
+      for (let d = .5; d <= (indoors ? 4.5 : 9); d += .5) {
         const q = pivot.map((v,i) => v-dir[i]*d);
         if (q[1] < .5 || world.solids.some(s => Math.abs(q[0]-s.x) < s.w/2+.3 &&
             Math.abs(q[2]-s.z) < s.d/2+.3 && q[1] > s.y && q[1] < s.y+s.h+.3)) break;
         eye = q;
       }
       if (eye === head) eye = pivot;
+      var near = Math.hypot(...M.sub(eye, pivot)) < 1.5;
       at_ = pivot.map((v,i) => v+dir[i]*8);
     }
     combat(eye, M.norm(M.sub(at_, eye)), head, dt);
@@ -137,13 +140,13 @@
     if (input.third) {
       const o = {...pose, ar: arms.swing ? .3 + arms.swing*5 : 1.5+pitch, er: .1};
       if (!arms.swing) { o.al = 1.25+pitch; o.el = .5; }
-      hipY = drawPerson(renderer, parts, p, o, Math.max(-1.4, Math.min(1.4, turn)), pitch*.6);
+      if (!near) hipY = drawPerson(renderer, parts, p, o, Math.max(-1.4, Math.min(1.4, turn)), pitch*.6);
     }
     scene(eye, yaw, pitch, hipY, dt);
     $('hp').style.width = p.health+'%'; $('st').style.width = p.stamina+'%'; $('fu').style.width = p.fuel+'%';
     frames++;
     if (now-since > 500) {
-      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.5.0';
+      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.6.0';
       frames = 0; since = now;
     }
     requestAnimationFrame(loop);
