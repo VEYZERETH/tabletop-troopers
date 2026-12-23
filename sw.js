@@ -1,6 +1,6 @@
-const VERSION = '0.3.0'; // change this on every update
+const VERSION = '0.4.0'; // change this on every update
 const CACHE = 'tabletop-' + VERSION;
-const FILES = ['./', 'index.html', 'engine.js', 'world.js', 'game.js', 'logic.js', 'input.js',
+const FILES = ['./', 'index.html', 'engine.js', 'world.js', 'game.js', 'logic.js', 'input.js', 'anim.js',
   'manifest.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)

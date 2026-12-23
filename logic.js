@@ -1,9 +1,9 @@
 'use strict';
 // Movement rules, no graphics, so they can be tested. Tune numbers here.
 const P = {walk:8, sprint:13, crouch:4, fly:16, jump:10, gravity:28, jet:45, jetMax:12,
-  burn:20, refill:35, drain:20, rest:15, radius:.6, tall:2.4, low:1.5, step:.7, ceiling:60, edge:148};
+  burn:20, refill:35, slideTime:.7, slideSpeed:22, slideCost:15, drain:20, rest:15, radius:.6, tall:2.4, low:1.5, step:.7, ceiling:60, edge:148};
 const newPlayer = () => ({x:17,y:0,z:8,vy:0,yaw:0,pitch:0,health:100,stamina:100,fuel:100,
-  grounded:true,crouched:false,tired:false,flying:false,running:false});
+  grounded:true,crouched:false,tired:false,slide:0,sx:0,sz:0,flying:false,running:false});
 function hit(p, solids, h) {
   const r = P.radius;
   return solids.find(s => Math.abs(p.x-s.x) < s.w/2+r && Math.abs(p.z-s.z) < s.d/2+r &&
@@ -13,10 +13,18 @@ function hit(p, solids, h) {
 function stepPlayer(p, i, dt, solids) {
   if (i.crouch && p.grounded) p.crouched = true;
   else if (!hit(p, solids, P.tall)) p.crouched = false;
-  const h = p.crouched ? P.low : P.tall;
   const len = Math.hypot(i.mx, i.mz), k = len > 1 ? 1/len : 1;
+  if (i.slide && p.grounded && p.slide <= 0 && p.stamina >= P.slideCost) {
+    const mx = len > .2 ? i.mx/len : 0, mz = len > .2 ? i.mz/len : 1;
+    p.sx = mx*Math.cos(p.yaw) - mz*Math.sin(p.yaw); p.sz = -mx*Math.sin(p.yaw) - mz*Math.cos(p.yaw);
+    p.slide = P.slideTime; p.stamina -= P.slideCost;
+  }
+  if (i.jump || i.jet) p.slide = 0;
+  p.slide = Math.max(0, p.slide - dt);
+  if (p.slide > 0) p.crouched = true;
+  const h = p.crouched ? P.low : P.tall;
   p.flying = !!i.jet && p.fuel > 0;
-  p.running = len > .95 && i.mz > 0 && !p.tired && !p.crouched && !p.flying && p.grounded;
+  p.running = len > .95 && i.mz > 0 && !p.tired && !p.crouched && !p.flying && p.grounded && !p.slide;
   p.stamina = Math.max(0, Math.min(100, p.stamina + (p.running ? -P.drain : P.rest)*dt));
   if (p.stamina <= 0) p.tired = true; else if (p.stamina > 25) p.tired = false;
   if (p.flying) {
@@ -27,7 +35,9 @@ function stepPlayer(p, i, dt, solids) {
   if (!p.flying) p.vy = Math.max(-30, p.vy - P.gravity*dt);
   const speed = p.crouched ? P.crouch : !p.grounded ? P.fly : p.running ? P.sprint : P.walk;
   const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
-  const vx = (i.mx*c - i.mz*s)*k*speed, vz = (-i.mx*s - i.mz*c)*k*speed;
+  const fast = 8 + (P.slideSpeed-8)*p.slide/P.slideTime;
+  const vx = p.slide ? p.sx*fast : (i.mx*c - i.mz*s)*k*speed;
+  const vz = p.slide ? p.sz*fast : (-i.mx*s - i.mz*c)*k*speed;
   const n = 4, t = dt/n;
   for (let j = 0; j < n; j++) {
     for (const [axis, v] of [['x',vx],['z',vz]]) {
