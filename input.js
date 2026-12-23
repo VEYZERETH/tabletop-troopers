@@ -1,6 +1,6 @@
 'use strict';
 function makeInput(layer) {
-  const state = {mx:0, mz:0, jump:false, jet:false, crouch:false, slide:false, free:false, lookX:0, lookY:0, third:true};
+  const state = {mx:0, mz:0, jump:false, jet:false, crouch:false, slide:false, free:false, fire:false, reload:false, swap:false, melee:false, lookX:0, lookY:0, third:true};
   const active = new Map(), stick = document.getElementById('stick'), knob = stick.firstElementChild;
   const down = e => {
     e.preventDefault();
@@ -8,7 +8,7 @@ function makeInput(layer) {
     const move = !act && e.clientX < innerWidth*.45 && ![...active.values()].some(t => t.move);
     el.setPointerCapture(e.pointerId);
     active.set(e.pointerId, {x:e.clientX, y:e.clientY, ox:e.clientX, oy:e.clientY, act, move});
-    if (['jump','jet','slide','free'].includes(act)) state[act] = true;
+    if (['jump','jet','slide','free','fire','reload','swap','melee'].includes(act)) state[act] = true;
     if (act === 'crouch') el.classList.toggle('on', state.crouch = !state.crouch);
     if (act === 'camera') state.third = !state.third;
     if (move) { stick.style.cssText = `display:block;left:${e.clientX}px;top:${e.clientY}px`; knob.style.transform = ''; }
@@ -25,7 +25,7 @@ function makeInput(layer) {
   const up = e => {
     const t = active.get(e.pointerId); if (!t) return;
     active.delete(e.pointerId);
-    if (['jump','jet','free'].includes(t.act)) state[t.act] = false;
+    if (['jump','jet','free','fire'].includes(t.act)) state[t.act] = false;
     if (t.move) { state.mx = state.mz = 0; stick.style.display = 'none'; }
   };
   for (const el of [layer, ...document.querySelectorAll('[data-act]')]) {

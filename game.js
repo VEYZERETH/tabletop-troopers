@@ -6,10 +6,92 @@
     renderer = new Renderer(canvas); world = buildWorld();
     land = renderer.upload(world.mesh); parts = buildParts(renderer);
   };
-  try { build(); } catch (e) { info.textContent = 'Graphics could not start: ' + e.message; return; }
+  const gunMesh = {}, arms = newArms(), targets = makeTargets(), pops = [];
+  let dummy, spark, flash = 0, mark = 0, impact;
+  const solidMesh = f => { const m = new Mesh(); f(m); return renderer.upload(m); };
+  const buildArms = () => {
+    const len = {pistol:.5, smg:.8, rifle:1.3, shotgun:1.1, sniper:1.8, launcher:1.5};
+    for (const w of WEAPONS) gunMesh[w.name] = solidMesh(m => {
+      if (w.type === 'melee') { m.box(0,0,0, .1,.1,.35, [.4,.25,.15]);
+        if (w.name === 'Frying Pan') m.cone(0,0,-.6, .35,.1, [.2,.2,.22], .35, 9);
+        else m.box(0,0,-.8, .05,.16,1.3, [.95,.8,.3]);
+        return; }
+      const l = len[w.type], t = w.type === 'launcher' ? .28 : .13;
+      m.box(0,0,-l/2+.2, t,t+.05,l, [.16,.17,.2]); m.box(0,-.2,.1, .1,.22,.14, [.45,.3,.18]);
+      if (w.type !== 'pistol') m.box(0,-.25,-.25, .09,.28,.16, [.9,.55,.2]);
+      if (w.type === 'sniper') m.box(0,.18,-.2, .1,.1,.45, [.3,.5,.7]);
+    });
+    dummy = solidMesh(m => { m.box(0,0,0, .3,.9,.3, [.45,.3,.18]); m.box(0,.9,0, 1,.95,.4, [.9,.25,.2]);
+      m.box(0,1.15,.22, .45,.45,.05, [1,1,1]); m.box(0,1.15,-.22, .45,.45,.05, [1,1,1]); m.box(0,1.85,0, .55,.55,.55, [.95,.8,.4]); });
+    spark = solidMesh(m => m.box(0,-.12,0, .24,.24,.24, [1,.85,.2]));
+  };
+  const note = (point, text) => {
+    const el = document.createElement('b'); el.className = 'pop'; el.textContent = text;
+    document.body.appendChild(el); pops.push({el, point:[...point], life:.8});
+  };
+  const damage = (g, amount, point) => {
+    hurt(g, Math.round(amount)); note(point, Math.round(amount)); mark = .15; play('hit');
+    if (navigator.vibrate) navigator.vibrate(25);
+  };
+  const fire = (eye, dir, head) => {
+    const w = GUNS[arms.i];
+    play(w.type); flash = .05;
+    const skip = Math.hypot(...M.sub(head, eye));   // ignore things behind the player
+    const start = eye.map((v,k) => v+dir[k]*skip);
+    const aim = castRay(start, dir, w.range, world.solids, targets).point;
+    const base = M.norm(M.sub(aim, head)), spread = w.spread*(p.crouched ? .5 : 1);
+    for (let n = 0; n < (w.type === 'shotgun' ? 8 : 1); n++) {
+      const d = M.norm(base.map(v => v + (Math.random()-.5)*2*spread));
+      const hit = castRay(head, d, w.range, world.solids, targets);
+      impact = {point: hit.point, life: .12};
+      if (w.type === 'launcher') {
+        for (const g of targets) { const q = Math.hypot(g.x-hit.point[0], g.y+1-hit.point[1], g.z-hit.point[2]);
+          if (!g.dead && q < 6) damage(g, w.damage*(1-q/8), hit.point); }
+        impact.life = .3; impact.size = 8;
+      } else if (hit.target) damage(hit.target, w.damage, hit.point);
+    }
+    p.pitch = Math.min(1.3, p.pitch + w.recoil);
+  };
+  const combat = (eye, dir, head, dt) => {
+    tickArms(arms, dt);
+    if (input.swap) { swapGun(arms); play('reload'); }
+    if (input.reload) { startReload(arms); play('reload'); }
+    if (input.melee && !arms.swing) {
+      const w = BLADES[arms.blade]; arms.swing = 1/w.rate; arms.reload = 0; play('melee');
+      const f = [-Math.sin(p.yaw), -Math.cos(p.yaw)];
+      for (const g of targets) { const dx = g.x-p.x, dz = g.z-p.z, q = Math.hypot(dx,dz);
+        if (!g.dead && q < w.range && Math.abs(g.y-p.y) < 2 && (dx*f[0]+dz*f[1])/(q||1) > .4) damage(g, w.damage, [g.x,2,g.z]); }
+      arms.last = arms.blade; arms.blade = (arms.blade+1) % BLADES.length;
+    }
+    input.swap = input.reload = input.melee = false;
+    if (input.fire && tryFire(arms)) fire(eye, dir, head);
+    for (const g of targets) if (g.dead) { g.dead = Math.max(0, g.dead-dt); if (!g.dead) g.hp = 100; }
+  };
+  const scene = (eye, yaw, pitch, hipY, dt) => {
+    for (const g of targets) if (!g.dead) renderer.mesh(dummy, at(g.x,g.y,g.z));
+    const w = arms.swing ? BLADES[arms.last] : GUNS[arms.i];
+    const swing = arms.swing ? arms.swing*w.rate*1.6 - .5 : 0;
+    const hold = input.third ? M.mul(at(p.x,hipY+.6,p.z,0,yaw), at(.5,0,-.95,pitch+swing))
+      : M.mul(M.mul(at(...eye,0,yaw), at(0,0,0,pitch)), at(.28,-.3,-.75,swing));
+    renderer.mesh(gunMesh[w.name], hold);
+    if ((flash -= dt) > 0) renderer.mesh(spark, M.mul(hold, at(0,0,-1.2)));
+    if (impact && (impact.life -= dt) > 0) renderer.mesh(spark, at(...impact.point,0,0,impact.size||1));
+    for (const o of [...pops]) {
+      o.life -= dt; o.point[1] += dt*2;
+      const v = renderer.vp, q = o.point, cw = v[3]*q[0]+v[7]*q[1]+v[11]*q[2]+v[15];
+      o.el.style.display = cw > 0 ? '' : 'none';
+      o.el.style.left = ((v[0]*q[0]+v[4]*q[1]+v[8]*q[2]+v[12])/cw+1)*innerWidth/2+'px';
+      o.el.style.top = (1-(v[1]*q[0]+v[5]*q[1]+v[9]*q[2]+v[13])/cw)*innerHeight/2+'px';
+      if (o.life <= 0) { o.el.remove(); pops.splice(pops.indexOf(o),1); }
+    }
+    $('dot').style.background = (mark -= dt) > 0 ? '#f22' : '#fff';
+    const g = GUNS[arms.i];
+    $('ammo').textContent = g.name + '  ' + (arms.reload ? 'reloading' : arms.ammo[arms.i] + ' / ' + g.mag);
+  };
+  try { build(); buildArms(); } catch (e) { info.textContent = 'Graphics could not start: ' + e.message; return; }
   const p = newPlayer(), input = makeInput(canvas);
   canvas.addEventListener('webglcontextlost', e => e.preventDefault());
-  canvas.addEventListener('webglcontextrestored', build);
+  canvas.addEventListener('webglcontextrestored', () => { build(); buildArms(); });
   $('full').onclick = () => {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen().catch(() => {});
@@ -27,7 +109,7 @@
     }
     input.lookX = input.lookY = 0;
     const ox = p.x, oz = p.z;
-    stepPlayer(p, input, dt, world.solids); input.slide = false;
+    p.mult = GUNS[arms.i].speed; stepPlayer(p, input, dt, world.solids); input.slide = false;
     const speed = dt ? Math.hypot(p.x-ox, p.z-oz)/dt : 0;
     phase += Math.hypot(p.x-ox, p.z-oz)*1.5;
     const want = targetPose(p, phase, Math.min(1, speed/6));
@@ -36,7 +118,7 @@
     const yaw = p.yaw + turn, pitch = limit(p.pitch + tilt);
     const dir = [-Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch)];
     const head = [p.x, p.y + (p.crouched ? 1.3 : 2.1), p.z];
-    let eye = head, at = head.map((v,i) => v+dir[i]);
+    let eye = head, at_ = head.map((v,i) => v+dir[i]);
     if (input.third) {
       const pivot = [head[0], head[1]+1.2, head[2]];
       for (let d = .5; d <= 9; d += .5) {
@@ -46,15 +128,22 @@
         eye = q;
       }
       if (eye === head) eye = pivot;
-      at = pivot.map((v,i) => v+dir[i]*8);
+      at_ = pivot.map((v,i) => v+dir[i]*8);
     }
-    renderer.begin(eye, at, 130);
+    combat(eye, M.norm(M.sub(at_, eye)), head, dt);
+    renderer.begin(eye, at_, 130);
     renderer.mesh(land);
-    if (input.third) drawPerson(renderer, parts, p, pose, Math.max(-1.4, Math.min(1.4, turn)), pitch*.6);
+    let hipY = p.y + 1.1;
+    if (input.third) {
+      const o = {...pose, ar: arms.swing ? .3 + arms.swing*5 : 1.5+pitch, er: .1};
+      if (!arms.swing) { o.al = 1.25+pitch; o.el = .5; }
+      hipY = drawPerson(renderer, parts, p, o, Math.max(-1.4, Math.min(1.4, turn)), pitch*.6);
+    }
+    scene(eye, yaw, pitch, hipY, dt);
     $('hp').style.width = p.health+'%'; $('st').style.width = p.stamina+'%'; $('fu').style.width = p.fuel+'%';
     frames++;
     if (now-since > 500) {
-      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.4.0';
+      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.5.0';
       frames = 0; since = now;
     }
     requestAnimationFrame(loop);

@@ -16,7 +16,11 @@ function buildParts(renderer) {
       m.box(0,.15,.38, .55,.55,.25, [.85,.4,.2]); }),
     head: make(m => { m.cone(0,0,0, .1,.14, skin, .1, 7); m.cone(0,.12,0, .2,.2, skin, .27, 8);
       m.cone(0,.32,0, .27,.2, skin, .2, 8); m.cone(0,.46,0, .3,.14, shirt, .14, 8);
-      for (const x of [-.09,.09]) m.box(x,.3,-.25, .07,.06,.04, dark); }),
+      for (const x of [-.1,.1]) { m.box(x,.27,-.25, .13,.1,.05, [1,1,1]); m.box(x,.28,-.28, .06,.08,.04, dark);
+        m.box(x,.39,-.26, .15,.04,.05, dark); }
+      m.box(0,.19,-.28, .07,.1,.08, [.72,.48,.36]); m.box(0,.12,-.23, .16,.035,.05, [.55,.15,.15]);
+      for (const x of [-.27,.27]) m.box(x,.22,0, .07,.14,.1, skin);
+      m.box(0,.2,.2, .44,.28,.14, dark); m.box(0,.46,-.3, .4,.05,.26, shirt); }),
     thigh: limb(.18, pants, pants, .1), shin: limb(.15, pants, dark, .2),
     arm: limb(.14, shirt, shirt, .1), fore: limb(.11, skin, skin, .14)
   };
@@ -52,4 +56,5 @@ function drawPerson(r, parts, p, o, headTurn, headTilt) {
     const arm = M.mul(chest, at(x*.52,.72,0,a));
     r.mesh(parts.arm, arm); r.mesh(parts.fore, M.mul(arm, at(0,-.55,0,e)));
   }
+  return p.y + hip;
 }

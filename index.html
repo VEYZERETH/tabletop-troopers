@@ -19,6 +19,14 @@ p{margin:4px 0;font-size:.85rem}
 #bars i{display:block;height:100%;border-radius:4px}
 [data-act]{position:fixed;width:68px;height:68px;border-radius:50%;border:2px solid #fff;background:#22303c99;color:#fff;font:600 .8rem system-ui;touch-action:none;user-select:none}
 [data-act].on{background:#e8732c}
+.pop{position:fixed;transform:translate(-50%,-50%);color:#fff;text-shadow:0 0 3px #000;pointer-events:none}
+#ammo{margin-top:8px;font-weight:700;white-space:pre}
+[data-act=fire]{right:100px;bottom:288px;background:#c0392bcc}
+[data-act=reload]{right:16px;bottom:288px}
+[data-act=melee]{right:100px;bottom:372px}
+[data-act=swap]{right:16px;bottom:372px}
+@media (orientation:landscape){[data-act=fire]{right:184px;bottom:36px}[data-act=melee]{right:184px;bottom:120px}
+[data-act=reload]{right:184px;bottom:204px}[data-act=swap]{right:268px;bottom:36px}}
 #stick{display:none;position:fixed;width:110px;height:110px;margin:-55px;border-radius:50%;background:#fff4;pointer-events:none}
 #stick i{position:absolute;left:30px;top:30px;width:50px;height:50px;border-radius:50%;background:#fffc}
 #dot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 2px #000;pointer-events:none}
@@ -29,7 +37,7 @@ p{margin:4px 0;font-size:.85rem}
 <header><p id="info"></p><div id="bars">
 <div title="Health"><i id="hp" style="background:#d9433b"></i></div>
 <div title="Stamina"><i id="st" style="background:#f2c230"></i></div>
-<div title="Jetpack fuel"><i id="fu" style="background:#e8732c"></i></div></div></header>
+<div title="Jetpack fuel"><i id="fu" style="background:#e8732c"></i></div></div><p id="ammo"></p></header>
 <div id="dot"></div><div id="stick"><i></i></div>
 <button data-act="jet" style="right:16px;bottom:120px">Jetpack</button>
 <button data-act="jump" style="right:16px;bottom:36px">Jump</button>
@@ -37,7 +45,12 @@ p{margin:4px 0;font-size:.85rem}
 <button data-act="camera" style="right:16px;bottom:204px">Camera</button>
 <button data-act="slide" style="right:100px;bottom:120px">Slide</button>
 <button data-act="free" style="right:100px;bottom:204px">Look</button>
+<button data-act="fire">Fire</button><button data-act="reload">Reload</button>
+<button data-act="melee">Melee</button><button data-act="swap">Switch</button>
 <button id="full">Full screen</button>
+<script src="data.js"></script>
+<script src="combat.js"></script>
+<script src="sound.js"></script>
 <script src="engine.js"></script>
 <script src="world.js"></script>
 <script src="logic.js"></script>
