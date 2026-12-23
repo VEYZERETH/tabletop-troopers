@@ -169,5 +169,5 @@ function buildWorld() {
   for (let i=-149;i<=149;i+=5) for (const e of [-149,149]) {
     m.box(i,0,e, .6,2,.6, [1,1,.95]); m.box(e,0,i, .6,2,.6, [1,1,.95]);
   }
-  return {mesh: m, solids};
+  return {mesh: m, solids, roads, lots};
 }

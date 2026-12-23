@@ -25,6 +25,9 @@
       m.box(0,1.15,.22, .45,.45,.05, [1,1,1]); m.box(0,1.15,-.22, .45,.45,.05, [1,1,1]); m.box(0,1.85,0, .55,.55,.55, [.95,.8,.4]); });
     kit = {health: solidMesh(m => { m.box(0,0,0, 1,.7,1, [1,1,1]); m.box(0,.7,0, .7,.06,.22, [.9,.15,.15]); m.box(0,.7,0, .22,.07,.7, [.9,.15,.15]); }),
       fuel: solidMesh(m => { m.box(0,0,0, .8,1,.5, [.95,.5,.1]); m.box(0,1,0, .3,.2,.3, [.2,.2,.2]); })};
+    box = solidMesh(m => m.box(0,0,0, 1.3,1.3,1.3, [.85,.65,.35]));
+    barrel = solidMesh(m => m.cone(0,0,0, .6,1.4, [.8,.2,.15], .6, 8));
+    nadeMesh = solidMesh(m => m.box(0,-.15,0, .35,.4,.35, [.2,.35,.15]));
     spark = solidMesh(m => m.box(0,-.12,0, .24,.24,.24, [1,.85,.2]));
   };
   const note = (point, text) => {
@@ -34,6 +37,35 @@
   const damage = (g, amount, point) => {
     hurt(g, Math.round(amount)); note(point, Math.round(amount)); mark = .15; play('hit');
     if (navigator.vibrate) navigator.vibrate(25);
+  };
+  let props = [], nades = [], booms = [], stock = 3, refill = 0, kick = 0, box, barrel, nadeMesh;
+  const explode = point => {
+    const from = [point[0], point[1]+.4, point[2]];
+    const r = blast(from, targets, p, props, world.solids);
+    for (const [g,dmg] of r.hits) damage(g, dmg, [g.x, g.y+2, g.z]);
+    if (survival()) p.health = Math.max(0, p.health-r.self);
+    booms.push({point:from, life:.35}); play('launcher');
+  };
+  const updateBlasts = dt => {
+    if (input.nade && stock) { stock--; const d = [-Math.sin(p.yaw)*Math.cos(p.pitch), Math.sin(p.pitch), -Math.cos(p.yaw)*Math.cos(p.pitch)];
+      nades.push(newNade([p.x, p.y+2, p.z], d)); }
+    input.nade = false;
+    if (stock < 3 && (refill += dt) > 12) { stock++; refill = 0; }
+    for (let i = nades.length-1; i >= 0; i--) { const n = nades[i]; bounce(n, dt, near);
+      if ((n.fuse -= dt) <= 0) { nades.splice(i,1); explode(n.p); } }
+    for (let i = props.length-1; i >= 0; i--) {
+      const o = props[i];
+      if (!o.asleep) { bounce(o, dt, near); if (o.p[1] < .5 && Math.hypot(...o.v) < 1.5) o.asleep = true; }
+      const dx = o.p[0]-p.x, dz = o.p[2]-p.z, q = Math.hypot(dx,dz);
+      if (q < 1.3 && Math.abs(o.p[1]-p.y) < 1.5) { o.v = [dx/(q||1)*7, 2, dz/(q||1)*7]; o.asleep = false; }
+      if (o.fuse && (o.fuse -= dt) <= 0) { props.splice(i,1); explode(o.p); i = Math.min(i, props.length); }
+    }
+  };
+  const drawBlasts = dt => {
+    for (const o of props) if (Math.hypot(o.p[0]-p.x, o.p[2]-p.z) < 110) renderer.mesh(o.barrel ? barrel : box, at(...o.p));
+    for (const n of nades) renderer.mesh(nadeMesh, at(...n.p));
+    for (const b of booms) { b.life -= dt; const k = 4+(.35-b.life)*50; if (b.life > 0) renderer.mesh(spark, M.mul(at(...b.point), [k,0,0,0, 0,k,0,0, 0,0,k,0, 0,0,0,1])); }
+    booms = booms.filter(b => b.life > 0);
   };
   const fire = (eye, dir, head) => {
     const w = GUNS[arms.i];
@@ -46,13 +78,12 @@
       const d = M.norm(base.map(v => v + (Math.random()-.5)*2*spread));
       const hit = castRay(head, d, w.range, world.solids, targets);
       impact = {point: hit.point, life: .12};
-      if (w.type === 'launcher') {
-        for (const g of targets) { const q = Math.hypot(g.x-hit.point[0], g.y+1-hit.point[1], g.z-hit.point[2]);
-          if (!g.dead && q < 6) damage(g, w.damage*(1-q/8), hit.point); }
-        impact.life = .3; impact.size = 8;
-      } else if (hit.target) damage(hit.target, w.damage, hit.point);
+      for (const o of props) if (rayBox(head, d, {x:o.p[0], y:o.p[1], z:o.p[2], w:1.2, d:1.2, h:1.4}) < Math.hypot(...M.sub(hit.point, head))) {
+        if (o.barrel) o.fuse = o.fuse || .05; else { o.v = [d[0]*8, 5, d[2]*8]; o.asleep = false; } }
+      if (w.type === 'launcher') explode(hit.point);
+      else if (hit.target) damage(hit.target, w.damage, hit.point);
     }
-    p.pitch = Math.min(1.3, p.pitch + w.recoil);
+    kick = Math.min(.07, kick + w.recoil);
   };
   const combat = (eye, dir, head, dt) => {
     tickArms(arms, dt);
@@ -93,6 +124,7 @@
   const survival = () => match && match.mode === 'survival';
   window.startMatch = (mode, level, minutes) => {
     match = newMatch(mode, level, minutes); near = near || makeGrid(world.solids);
+    props = makeProps(world.solids); nades = []; booms = []; stock = 3; kick = 0;
     Object.assign(p, newPlayer()); Object.assign(arms, newArms()); pickups = []; pose = null;
     targets.length = 0;
     if (mode === 'free') targets.push(...makeTargets());
@@ -143,6 +175,8 @@
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen().catch(() => {});
   };
+  $('map').onclick = () => { if (!match) return; $('mapview').hidden = false; drawMap(world, p, survival() ? targets : []); };
+  $('mapview').onclick = () => $('mapview').hidden = true;
   let last = performance.now(), frames = 0, since = last;
   function loop(now) {
     const paused = EDITING || !match || match.over;
@@ -165,7 +199,8 @@
     const want = targetPose(p, phase, Math.min(1, speed/6));
     pose = pose || want;
     for (const key in want) pose[key] += (want[key]-pose[key]) * (1-Math.exp(-18*dt));
-    const yaw = p.yaw + turn, pitch = limit(p.pitch + tilt);
+    kick *= Math.exp(-9*dt);
+    const yaw = p.yaw + turn, pitch = limit(p.pitch + tilt + kick);
     const dir = [-Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch)];
     const head = [p.x, p.y + (p.crouched ? 1.3 : 2.1), p.z];
     let eye = head, at_ = head.map((v,i) => v+dir[i]);
@@ -184,6 +219,7 @@
       at_ = pivot.map((v,i) => v+dir[i]*8);
     }
     combat(eye, M.norm(M.sub(at_, eye)), head, dt);
+    if (match && !match.over && !paused) updateBlasts(dt);
     if (survival() && !match.over) enemies(dt);
     if (match && !match.over) { tickMatch(match, dt, p.health); if (match.over) showResults(match); }
     renderer.begin(eye, at_, 130);
@@ -194,11 +230,11 @@
       if (!arms.swing) { o.al = 1.25+pitch; o.el = .5; }
       if (!near) hipY = drawPerson(renderer, parts, p, o, Math.max(-1.4, Math.min(1.4, turn)), pitch*.6);
     }
-    drawFoes(); scene(eye, yaw, pitch, hipY, dt);
+    drawBlasts(dt); drawFoes(); scene(eye, yaw, pitch, hipY, dt);
     $('hp').style.width = p.health+'%'; $('st').style.width = p.stamina+'%'; $('fu').style.width = p.fuel+'%';
     frames++;
     if (now-since > 500) {
-      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.8.0' + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
+      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.9.0, grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
       frames = 0; since = now;
     }
     requestAnimationFrame(loop);
