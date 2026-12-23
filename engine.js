@@ -69,12 +69,13 @@ class Renderer {
       void main(){ gl_Position=m*vec4(p,1.);
       float l=.55+.45*max(dot(n,normalize(vec3(.4,.85,.3))),0.);
       col=c*l; dist=gl_Position.w; }`);
-    add(gl.FRAGMENT_SHADER, `precision mediump float; varying vec3 col; varying float dist;
-      void main(){ float f=clamp((dist-90.)/110.,0.,1.);
+    add(gl.FRAGMENT_SHADER, `precision mediump float; varying vec3 col; varying float dist; uniform float fs;
+      void main(){ float f=clamp((dist-fs)/420.,0.,1.);
       gl_FragColor=vec4(mix(col,vec3(.56,.816,.91),f),1.); }`);
     gl.linkProgram(prog); gl.useProgram(prog);
     this.attr = ['p','n','c'].map(n => gl.getAttribLocation(prog, n));
     this.uM = gl.getUniformLocation(prog, 'm');
+    this.uF = gl.getUniformLocation(prog, 'fs');
     gl.enable(gl.DEPTH_TEST);
     gl.clearColor(.56, .816, .91, 1);
   }
@@ -91,7 +92,8 @@ class Renderer {
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.uniformMatrix4fv(this.uM, false, M.mul(M.perspective(.8, w/h, 1, 400), M.lookAt(eye, target)));
+    gl.uniformMatrix4fv(this.uM, false, M.mul(M.perspective(.8, w/h, 2, 1500), M.lookAt(eye, target)));
+    gl.uniform1f(this.uF, Math.hypot(...M.sub(eye, target)) * 1.1);
     gl.bindBuffer(gl.ARRAY_BUFFER, model.buf);
     this.attr.forEach((a,i) => {
       gl.enableVertexAttribArray(a);
