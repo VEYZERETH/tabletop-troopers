@@ -1,9 +1,10 @@
 'use strict';
 function makeInput(layer) {
-  const state = {mx:0, mz:0, jump:false, jet:false, crouch:false, slide:false, free:false, fire:false, reload:false, swap:false, melee:false, lookX:0, lookY:0, third:true};
+  const state = {mx:0, mz:0, jump:false, jet:false, crouch:false, slide:false, free:false, fire:false, aimX:0, aimY:0, reload:false, swap:false, melee:false, lookX:0, lookY:0, third:true};
   const active = new Map(), stick = document.getElementById('stick'), knob = stick.firstElementChild;
   const down = e => {
     e.preventDefault();
+    if (EDITING) return;
     const el = e.currentTarget, act = el.dataset.act;
     const move = !act && e.clientX < innerWidth*.45 && ![...active.values()].some(t => t.move);
     el.setPointerCapture(e.pointerId);
@@ -19,6 +20,12 @@ function makeInput(layer) {
       let dx = (e.clientX-t.ox)/55, dy = (e.clientY-t.oy)/55;
       const l = Math.hypot(dx,dy); if (l > 1) { dx /= l; dy /= l; }
       state.mx = dx; state.mz = -dy; knob.style.transform = `translate(${dx*40}px,${dy*40}px)`;
+    } else if (t.act === 'fire') {   // fire stick: push to keep turning
+      let dx = (e.clientX-t.ox)/50, dy = (e.clientY-t.oy)/50;
+      const l = Math.hypot(dx,dy); if (l > 1) { dx /= l; dy /= l; }
+      const dead = v => Math.abs(v) < .12 ? 0 : v*Math.abs(v);
+      state.aimX = dead(dx); state.aimY = dead(dy);
+      e.currentTarget.style.translate = `${dx*25}px ${dy*25}px`;
     } else { state.lookX += e.clientX-t.x; state.lookY += e.clientY-t.y; }
     t.x = e.clientX; t.y = e.clientY;
   };
@@ -26,6 +33,7 @@ function makeInput(layer) {
     const t = active.get(e.pointerId); if (!t) return;
     active.delete(e.pointerId);
     if (['jump','jet','free','fire'].includes(t.act)) state[t.act] = false;
+    if (t.act === 'fire') { state.aimX = state.aimY = 0; e.currentTarget.style.translate = ''; }
     if (t.move) { state.mx = state.mz = 0; stick.style.display = 'none'; }
   };
   for (const el of [layer, ...document.querySelectorAll('[data-act]')]) {

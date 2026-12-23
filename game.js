@@ -99,6 +99,7 @@
   let last = performance.now(), frames = 0, since = last;
   function loop(now) {
     const dt = Math.max(0, Math.min((now-last)/1000, .05)); last = now;
+    input.lookX *= SETTINGS.look; input.lookY *= SETTINGS.look;
     const limit = v => Math.max(-1.3, Math.min(1.3, v));
     if (input.free) {   // turn the head only
       turn = Math.max(-3.1, Math.min(3.1, turn - input.lookX*.006));
@@ -108,6 +109,7 @@
       turn *= Math.exp(-10*dt); tilt *= Math.exp(-10*dt);
     }
     input.lookX = input.lookY = 0;
+    p.yaw -= input.aimX*SETTINGS.turn*dt; p.pitch = limit(p.pitch - input.aimY*SETTINGS.turn*.6*dt);
     const ox = p.x, oz = p.z;
     p.mult = GUNS[arms.i].speed; stepPlayer(p, input, dt, world.solids); input.slide = false;
     const speed = dt ? Math.hypot(p.x-ox, p.z-oz)/dt : 0;
@@ -146,7 +148,7 @@
     $('hp').style.width = p.health+'%'; $('st').style.width = p.stamina+'%'; $('fu').style.width = p.fuel+'%';
     frames++;
     if (now-since > 500) {
-      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.6.0';
+      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.7.0';
       frames = 0; since = now;
     }
     requestAnimationFrame(loop);

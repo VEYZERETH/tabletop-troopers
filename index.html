@@ -21,12 +21,15 @@ p{margin:4px 0;font-size:.85rem}
 [data-act].on{background:#e8732c}
 .pop{position:fixed;transform:translate(-50%,-50%);color:#fff;text-shadow:0 0 3px #000;pointer-events:none}
 #ammo{margin-top:8px;font-weight:700;white-space:pre}
-[data-act=fire]{right:100px;bottom:288px;background:#c0392bcc}
-[data-act=reload]{right:16px;bottom:288px}
-[data-act=melee]{right:100px;bottom:372px}
-[data-act=swap]{right:16px;bottom:372px}
-@media (orientation:landscape){[data-act=fire]{right:184px;bottom:36px}[data-act=melee]{right:184px;bottom:120px}
-[data-act=reload]{right:184px;bottom:204px}[data-act=swap]{right:268px;bottom:36px}}
+[data-act=jet]{left:16px;bottom:230px}[data-act=jump]{left:100px;bottom:230px}
+[data-act=fire]{right:28px;bottom:44px;width:96px;height:96px;background:#c0392bcc}
+[data-act=reload]{right:16px;bottom:170px}[data-act=swap]{right:16px;bottom:254px}[data-act=camera]{right:16px;bottom:338px}[data-act=melee]{right:16px;bottom:422px}[data-act=slide]{right:100px;bottom:170px}[data-act=crouch]{right:100px;bottom:254px}[data-act=free]{right:100px;bottom:338px}
+@media (orientation:landscape){[data-act=jet]{bottom:160px}[data-act=jump]{bottom:160px}
+[data-act=slide]{right:140px;bottom:36px}[data-act=crouch]{right:140px;bottom:120px}[data-act=free]{right:140px;bottom:204px}[data-act=reload]{right:224px;bottom:36px}[data-act=melee]{right:224px;bottom:120px}[data-act=swap]{right:224px;bottom:204px}[data-act=camera]{right:24px;bottom:170px}}
+[data-act].picked{border:4px solid #ffd23f}
+#gear{position:fixed;right:110px;top:calc(env(safe-area-inset-top) + 8px);border:0;border-radius:8px;padding:8px 10px;background:#22303ccc;color:#fff}
+#panel{position:fixed;left:50%;top:60px;transform:translateX(-50%);width:230px;padding:10px 14px;border-radius:12px;background:#22303cee;color:#fff;font-size:.8rem;z-index:5}
+#panel[hidden]{display:none}#panel input{width:100%}#panel button{margin-top:6px;padding:8px 14px}
 #stick{display:none;position:fixed;width:110px;height:110px;margin:-55px;border-radius:50%;background:#fff4;pointer-events:none}
 #stick i{position:absolute;left:30px;top:30px;width:50px;height:50px;border-radius:50%;background:#fffc}
 #dot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 2px #000;pointer-events:none}
@@ -39,14 +42,20 @@ p{margin:4px 0;font-size:.85rem}
 <div title="Stamina"><i id="st" style="background:#f2c230"></i></div>
 <div title="Jetpack fuel"><i id="fu" style="background:#e8732c"></i></div></div><p id="ammo"></p></header>
 <div id="dot"></div><div id="stick"><i></i></div>
-<button data-act="jet" style="right:16px;bottom:120px">Jetpack</button>
-<button data-act="jump" style="right:16px;bottom:36px">Jump</button>
-<button data-act="crouch" style="right:100px;bottom:36px">Crouch</button>
-<button data-act="camera" style="right:16px;bottom:204px">Camera</button>
-<button data-act="slide" style="right:100px;bottom:120px">Slide</button>
-<button data-act="free" style="right:100px;bottom:204px">Look</button>
+<button data-act="jet">Jetpack</button>
+<button data-act="jump">Jump</button>
+<button data-act="crouch">Crouch</button>
+<button data-act="camera">Camera</button>
+<button data-act="slide">Slide</button>
+<button data-act="free">Look</button>
 <button data-act="fire">Fire</button><button data-act="reload">Reload</button>
 <button data-act="melee">Melee</button><button data-act="swap">Switch</button>
+<button id="gear">Settings</button>
+<div id="panel" hidden><p>Drag any button to move it. Tap one, then change its size.</p>
+<label>Button size<input id="size" type="range" min="48" max="130"></label>
+<label>Look sensitivity<input id="look" type="range" min=".4" max="2.5" step=".1"></label>
+<label>Fire stick turn speed<input id="turn" type="range" min="1" max="5" step=".2"></label>
+<button id="reset">Reset layout</button> <button id="done">Done</button></div>
 <button id="full">Full screen</button>
 <script src="data.js"></script>
 <script src="combat.js"></script>
@@ -55,6 +64,7 @@ p{margin:4px 0;font-size:.85rem}
 <script src="world.js"></script>
 <script src="logic.js"></script>
 <script src="anim.js"></script>
+<script src="settings.js"></script>
 <script src="input.js"></script>
 <script src="game.js"></script>
 </body>
