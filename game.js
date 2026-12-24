@@ -28,6 +28,7 @@
     box = solidMesh(m => m.box(0,0,0, 1.3,1.3,1.3, [.85,.65,.35]));
     barrel = solidMesh(m => m.cone(0,0,0, .6,1.4, [.8,.2,.15], .6, 8));
     nadeMesh = solidMesh(m => m.box(0,-.15,0, .35,.4,.35, [.2,.35,.15]));
+    for (const t in RIDES) rideMesh[t] = solidMesh(m => rideModel(t, m));
     spark = solidMesh(m => m.box(0,-.12,0, .24,.24,.24, [1,.85,.2]));
   };
   const note = (point, text) => {
@@ -87,22 +88,21 @@
   };
   const combat = (eye, dir, head, dt) => {
     tickArms(arms, dt);
-    if (input.swap) { swapGun(arms); play('reload'); }
-    if (input.reload) { startReload(arms); play('reload'); }
-    if (input.melee && !arms.swing) {
-      const w = BLADES[arms.blade]; arms.swing = 1/w.rate; arms.reload = 0; play('melee');
+    if (input.melee) { arms.knife = !arms.knife; arms.reload = 0; arms.cool = .2; play('reload'); }
+    if (input.swap) { if (arms.knife) arms.blade = (arms.blade+1) % BLADES.length; else swapGun(arms); play('reload'); }
+    if (input.reload && !arms.knife) { startReload(arms); play('reload'); }
+    input.swap = input.reload = input.melee = false;
+    if (input.fire && arms.knife && !arms.swing && !arms.cool) {
+      const w = BLADES[arms.blade]; arms.swing = 1/w.rate; play('melee');
       const f = [-Math.sin(p.yaw), -Math.cos(p.yaw)];
       for (const g of targets) { const dx = g.x-p.x, dz = g.z-p.z, q = Math.hypot(dx,dz);
         if (!g.dead && q < w.range && Math.abs(g.y-p.y) < 2 && (dx*f[0]+dz*f[1])/(q||1) > .4) damage(g, w.damage, [g.x,2,g.z]); }
-      arms.last = arms.blade; arms.blade = (arms.blade+1) % BLADES.length;
-    }
-    input.swap = input.reload = input.melee = false;
-    if (input.fire && tryFire(arms)) fire(eye, dir, head);
+    } else if (input.fire && !arms.knife && tryFire(arms)) fire(eye, dir, head);
     for (const g of targets) if (g.dead) { g.dead = Math.max(0, g.dead-dt); if (!g.dead) g.hp = 100; }
   };
   const scene = (eye, yaw, pitch, hipY, dt) => {
     for (const g of survival() ? [] : targets) if (!g.dead) renderer.mesh(dummy, at(g.x,g.y,g.z));
-    const w = arms.swing ? BLADES[arms.last] : GUNS[arms.i];
+    const w = arms.knife ? BLADES[arms.blade] : GUNS[arms.i];
     const swing = arms.swing ? arms.swing*w.rate*1.6 - .5 : 0;
     const hold = input.third ? M.mul(at(p.x,hipY+.6,p.z,0,yaw), at(.5,0,-.95,pitch+swing))
       : M.mul(M.mul(at(...eye,0,yaw), at(0,0,0,pitch)), at(.28,-.3,-.75,swing));
@@ -119,13 +119,20 @@
     }
     $('dot').style.background = (mark -= dt) > 0 ? '#f22' : '#fff';
     const g = GUNS[arms.i];
-    $('ammo').textContent = g.name + '  ' + (arms.reload ? 'reloading' : arms.ammo[arms.i] + ' / ' + g.mag);
+    $('ammo').textContent = arms.knife ? BLADES[arms.blade].name : g.name + '  ' + (arms.reload ? 'reloading' : arms.ammo[arms.i] + ' / ' + g.mag);
+  };
+  let rides = [], ride = null, orbit = Math.PI, tilted = 0;
+  const rideMesh = {};
+  const nearRide = () => rides.find(o => Math.hypot(o.x-p.x, o.z-p.z) < RIDES[o.type].r+2.5 && Math.abs(o.y-p.y) < 3);
+  const useRide = () => {
+    if (ride) { const side = ride.r || RIDES[ride.type].r+1; p.x = ride.x+Math.cos(ride.yaw)*side; p.z = ride.z-Math.sin(ride.yaw)*side; p.y = ride.y; ride.v = 0; ride = null; }
+    else if ((ride = nearRide())) p.yaw = ride.yaw;
   };
   const survival = () => match && match.mode === 'survival';
   window.startMatch = (mode, level, minutes) => {
     match = newMatch(mode, level, minutes); near = near || makeGrid(world.solids);
     props = makeProps(world.solids); nades = []; booms = []; stock = 3; kick = 0;
-    Object.assign(p, newPlayer()); Object.assign(arms, newArms()); pickups = []; pose = null;
+    Object.assign(p, newPlayer()); Object.assign(arms, newArms()); pickups = []; pose = null; rides = makeRides(world.solids); ride = null;
     targets.length = 0;
     if (mode === 'free') targets.push(...makeTargets());
     else for (let i = 0; i < 3; i++) targets.push(spawnEnemy(level, p, near));
@@ -182,6 +189,9 @@
     const paused = EDITING || !match || match.over;
     const dt = paused ? 0 : Math.max(0, Math.min((now-last)/1000, .05)); last = now;
     input.lookX *= SETTINGS.look; input.lookY *= SETTINGS.look;
+    if (input.view === 1) {   // 360 view: drag to circle your character
+      orbit -= input.lookX*.008; tilted = Math.max(-1, Math.min(.4, tilted-input.lookY*.005)); input.lookX = input.lookY = 0;
+    } else { orbit = Math.PI; tilted = 0; }
     const limit = v => Math.max(-1.3, Math.min(1.3, v));
     if (input.free) {   // turn the head only
       turn = Math.max(-3.1, Math.min(3.1, turn - input.lookX*.006));
@@ -193,7 +203,19 @@
     input.lookX = input.lookY = 0;
     p.yaw -= input.aimX*SETTINGS.turn*dt; p.pitch = limit(p.pitch - input.aimY*SETTINGS.turn*.6*dt);
     const ox = p.x, oz = p.z;
-    p.mult = GUNS[arms.i].speed; stepPlayer(p, input, dt, world.solids); input.slide = false;
+    p.mult = (arms.knife ? BLADES[arms.blade] : GUNS[arms.i]).speed; if (input.use && !paused) useRide();
+    input.use = false;
+    if (ride) {
+      drive(ride, input, dt, world.solids);
+      p.x = ride.x; p.y = ride.y; p.z = ride.z; p.yaw = ride.yaw; p.vy = 0; p.grounded = true; p.running = p.flying = false;
+      input.nade = input.melee = input.swap = input.reload = false;
+      if ((ride.cool -= dt) <= 0 && input.fire && ride.type === 'tank' && !paused) {
+        const d = [-Math.sin(ride.yaw), .02, -Math.cos(ride.yaw)];
+        explode(castRay([p.x-Math.sin(p.yaw)*5, p.y+1.9, p.z-Math.cos(p.yaw)*5], d, 90, world.solids, targets).point); ride.cool = 2;
+      }
+    } else stepPlayer(p, input, dt, world.solids);
+    if (p.health <= 0 && match && match.mode === 'free') Object.assign(p, newPlayer());
+    input.slide = false;
     const speed = dt ? Math.hypot(p.x-ox, p.z-oz)/dt : 0;
     phase += Math.hypot(p.x-ox, p.z-oz)*1.5;
     const want = targetPose(p, phase, Math.min(1, speed/6));
@@ -204,21 +226,25 @@
     const dir = [-Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch)];
     const head = [p.x, p.y + (p.crouched ? 1.3 : 2.1), p.z];
     let eye = head, at_ = head.map((v,i) => v+dir[i]);
+    const camYaw = input.view === 1 ? yaw+orbit : yaw, camPitch = input.view === 1 ? tilted-.15 : pitch;
+    const cam = [-Math.sin(camYaw)*Math.cos(camPitch), Math.sin(camPitch), -Math.cos(camYaw)*Math.cos(camPitch)];
     if (input.third) {
       const indoors = world.solids.some(s => s.y > p.y+2 && s.y < p.y+5 &&
         Math.abs(p.x-s.x) < s.w/2 && Math.abs(p.z-s.z) < s.d/2);
       const pivot = [head[0], head[1]+(indoors ? .7 : 1.2), head[2]];
-      for (let d = .5; d <= (indoors ? 4.5 : 9); d += .5) {
-        const q = pivot.map((v,i) => v-dir[i]*d);
-        if (q[1] < .5 || world.solids.some(s => Math.abs(q[0]-s.x) < s.w/2+.3 &&
+      for (let d = .5; d <= (ride ? RIDES[ride.type].cam : indoors ? 4.5 : 9); d += .5) {
+        const q = pivot.map((v,i) => v-cam[i]*d);
+        if (q[1] < (p.y < 0 ? -.3 : .5) || world.solids.some(s => Math.abs(q[0]-s.x) < s.w/2+.3 &&
             Math.abs(q[2]-s.z) < s.d/2+.3 && q[1] > s.y && q[1] < s.y+s.h+.3)) break;
         eye = q;
       }
       if (eye === head) eye = pivot;
       var near = Math.hypot(...M.sub(eye, pivot)) < 1.5;
-      at_ = pivot.map((v,i) => v+dir[i]*8);
+      at_ = input.view === 1 ? pivot : pivot.map((v,i) => v+cam[i]*8);
     }
-    combat(eye, M.norm(M.sub(at_, eye)), head, dt);
+    if (ride) tickArms(arms, dt);
+    else if (input.view === 1) combat(head, dir, head, dt);
+    else combat(eye, M.norm(M.sub(at_, eye)), head, dt);
     if (match && !match.over && !paused) updateBlasts(dt);
     if (survival() && !match.over) enemies(dt);
     if (match && !match.over) { tickMatch(match, dt, p.health); if (match.over) showResults(match); }
@@ -226,15 +252,20 @@
     renderer.mesh(land);
     let hipY = p.y + 1.1;
     if (input.third) {
-      const o = {...pose, ar: arms.swing ? .3 + arms.swing*5 : 1.5+pitch, er: .1};
-      if (!arms.swing) { o.al = 1.25+pitch; o.el = .5; }
-      if (!near) hipY = drawPerson(renderer, parts, p, o, Math.max(-1.4, Math.min(1.4, turn)), pitch*.6);
+      const o = {...pose, ar: arms.swing ? .3 + arms.swing*5 : arms.knife ? .7 : 1.5+pitch, er: arms.knife ? .8 : .1};
+      if (!arms.knife) { o.al = 1.25+pitch; o.el = .5; }
+      if (!near && ride && ride.type === 'bike') hipY = drawPerson(renderer, parts, {...p, y:p.y+.15, grounded:false}, {...pose, hl:1.4, kl:-1.3, hr:1.4, kr:-1.3, al:1.2, ar:1.2, el:.4, er:.4, lean:-.3}, 0, 0);
+      else if (!near && !ride) hipY = drawPerson(renderer, parts, p, o, Math.max(-1.4, Math.min(1.4, turn)), pitch*.6);
     }
-    drawBlasts(dt); drawFoes(); scene(eye, yaw, pitch, hipY, dt);
+    drawBlasts(dt); drawFoes();
+    for (const o of rides) if (input.third || o !== ride) renderer.mesh(rideMesh[o.type], at(o.x,o.y,o.z,o.pitch,o.yaw));
+    const useButton = document.querySelector('[data-act=use]');
+    useButton.hidden = !ride && !nearRide(); useButton.textContent = ride ? 'Exit' : 'Drive';
+    if (!ride) scene(eye, yaw, pitch, hipY, dt);
     $('hp').style.width = p.health+'%'; $('st').style.width = p.stamina+'%'; $('fu').style.width = p.fuel+'%';
     frames++;
     if (now-since > 500) {
-      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.9.1, grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
+      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.11.0, grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
       frames = 0; since = now;
     }
     requestAnimationFrame(loop);

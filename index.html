@@ -37,6 +37,7 @@ p{margin:4px 0;font-size:.85rem}
 #map{position:fixed;right:196px;top:calc(env(safe-area-inset-top) + 8px);border:0;border-radius:8px;padding:8px 10px;background:#22303ccc;color:#fff}
 #mapview{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;border:3px solid #22303c;border-radius:8px}
 #mapview[hidden]{display:none}
+[data-act=use]{left:50%;margin-left:-34px;bottom:30%;background:#2e8b57cc}[data-act=use][hidden]{display:none}
 #stick{display:none;position:fixed;width:110px;height:110px;margin:-55px;border-radius:50%;background:#fff4;pointer-events:none}
 #stick i{position:absolute;left:30px;top:30px;width:50px;height:50px;border-radius:50%;background:#fffc}
 #dot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 2px #000;pointer-events:none}
@@ -57,7 +58,7 @@ p{margin:4px 0;font-size:.85rem}
 <button data-act="free">Look</button>
 <button data-act="fire">Fire</button><button data-act="reload">Reload</button>
 <button data-act="melee">Melee</button><button data-act="swap">Switch</button>
-<button data-act="nade">Grenade</button><button id="map">Map</button><canvas id="mapview" hidden></canvas>
+<button data-act="nade">Grenade</button><button data-act="use" hidden>Drive</button><button id="map">Map</button><canvas id="mapview" hidden></canvas>
 <button id="gear">Settings</button>
 <div id="panel" hidden><p>Drag any button to move it. Tap one, then change its size.</p>
 <label>Button size<input id="size" type="range" min="48" max="130"></label>
@@ -79,6 +80,7 @@ p{margin:4px 0;font-size:.85rem}
 <script src="anim.js"></script>
 <script src="settings.js"></script>
 <script src="input.js"></script>
+<script src="vehicles.js"></script>
 <script src="ai.js"></script>
 <script src="blast.js"></script>
 <script src="map.js"></script>

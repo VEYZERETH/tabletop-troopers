@@ -101,11 +101,16 @@ function buildWorld() {
     solid(x,0,z, 1,h,1, g); m.box(x+1,h*.5,z, 1.2,.6,.6, g); m.box(x+1.5,h*.5,z, .6,1.8,.6, g);
   };
 
-  m.box(0,-5,0, 312,4,312, [.55,.36,.22]);
+  m.quad([-700,-.6,-700],[700,-.6,-700],[700,-.6,700],[-700,-.6,700], [.18,.48,.7], [0,-5,0]);
+  m.box(191,-8,0, 82,8,120, [.6,.62,.58]);                      // airfield
+  road(150,0,222,0,6); road(212,-55,212,55,14,[.25,.26,.29],.1);
+  for (let z=-50; z<=50; z+=10) m.box(212,.12,z, .5,.03,5, [1,1,1]);
+  for (const z of [-48,48]) solid(172,0,z, 20,8,1, [.55,.6,.66]);  // hangar
+  solid(162,0,0, 1,8,0, [.55,.6,.66]); for (const z of [-48,48]) solid(162,0,z*.9, 1,8,10, [.55,.6,.66]);
   const ground = [[[.88,.74,.47],[.9,.93,.96],[.36,.56,.3]],
                   [[.62,.64,.62],[.56,.58,.6],[.63,.6,.42]],
                   [[.66,.72,.34],[.46,.7,.36],[.6,.55,.5]]];
-  for (let r=0;r<3;r++) for (let c=0;c<3;c++) m.box((c-1)*100,-1,(r-1)*100, 100,1,100, ground[r][c]);
+  for (let r=0;r<3;r++) for (let c=0;c<3;c++) m.box((c-1)*100,-8,(r-1)*100, 100,8,100, ground[r][c]);
 
   // main grid, outer diagonals, winding dirt tracks, village and city streets
   for (const v of [-50,50]) { road(v,-150,v,150); road(-150,v,150,v); }
@@ -164,10 +169,6 @@ function buildWorld() {
     if (!free(x,z,5) || rnd()<.2) continue;
     const n=1+(rnd()*3|0);
     for (let i=0;i<n;i++) solid(x,i*3,z, 9,3,4, pick([[.8,.3,.25],[.2,.5,.7],[.9,.65,.2],[.3,.6,.45]]));
-  }
-  // border fence
-  for (let i=-149;i<=149;i+=5) for (const e of [-149,149]) {
-    m.box(i,0,e, .6,2,.6, [1,1,.95]); m.box(e,0,i, .6,2,.6, [1,1,.95]);
   }
   return {mesh: m, solids, roads, lots};
 }

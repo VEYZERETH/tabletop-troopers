@@ -87,7 +87,7 @@ class Renderer {
   }
   begin(eye, target, fog) {
     const gl = this.gl, c = this.canvas;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.round(c.clientWidth*dpr), h = Math.round(c.clientHeight*dpr);
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     gl.viewport(0, 0, w, h);
