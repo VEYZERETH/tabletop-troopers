@@ -5,6 +5,8 @@
 
 ## 1. Main vision
 
+**Whole-vision traceability:** Every stage is an implementation slice of the same complete game. Do not let a narrow stage become the final product or remove an established feature merely because it is not being worked on now. Before modifying a subsystem, check its dependencies and the complete roadmap. Keep compatible guns, cars, movement, maps, customisation and other prototype assets available for later integration. Record every requirement as implemented, deferred, replaced or awaiting source detail.
+
 Build a large, persistent open-world action RPG with the breadth of a GTA-style living world combined with GYLPH's original fantasy/combat progression. It is not intended to remain a survival-wave game. Players explore a greatly expanded world, travel between regions/islands/realms, develop a combat identity, acquire equipment, interact with a living population, take part in crime/faction/economic systems, and progress through quests, bosses, the Tower and the wider story.
 
 The GTA comparison is a breadth target (open-world freedom, vehicles, activities, law/crime, economy, NPC life and traversal), not a direction to copy GTA's setting or identity. GYLPH's fantasy setting, Gylphs, Aura, Instinct, martial arts, realms and story remain its own.
