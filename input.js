@@ -9,7 +9,7 @@ function makeInput(layer) {
     const move = !act && e.clientX < innerWidth*.45 && ![...active.values()].some(t => t.move);
     el.setPointerCapture(e.pointerId);
     active.set(e.pointerId, {x:e.clientX, y:e.clientY, ox:e.clientX, oy:e.clientY, act, move});
-    if (['jump','jet','slide','free','fire','reload','swap','melee','nade','use','scope'].includes(act)) state[act] = true;
+    if (['jump','jet','slide','free','fire','reload','swap','melee','nade','use','scope','aura','s0','s1','s2','s3','s4','s5'].includes(act)) state[act] = true;
     if (act === 'crouch') el.classList.toggle('on', state.crouch = !state.crouch);
     if (act === 'camera') { state.view = (state.view+1)%3; state.third = state.view < 2; }
     if (move) { stick.style.cssText = `display:block;left:${e.clientX}px;top:${e.clientY}px`; knob.style.transform = ''; }

@@ -24,6 +24,7 @@
     barrel = solidMesh(m => m.cone(0,0,0, .6,1.4, [.8,.2,.15], .6, 8));
     nadeMesh = solidMesh(m => m.box(0,-.15,0, .35,.4,.35, [.2,.35,.15]));
     for (const t in RIDES) rideMesh[t] = solidMesh(m => rideModel(t, m));
+    for (const c in AURA) flame[c] = solidMesh(m => m.cone(0,0,0, .14,.4, AURA[c].rgb, 0, 4));
     spark = solidMesh(m => m.box(0,-.12,0, .24,.24,.24, [1,.85,.2]));
   };
   const note = (point, text) => {
@@ -86,7 +87,7 @@
   };
   const combat = (eye, dir, head, dt) => {
     tickArms(arms, dt);
-    if (input.melee) { arms.knife = !arms.knife; arms.reload = 0; arms.cool = .2; play('reload'); }
+    if (input.melee) { const was = arms.knife; arms.knife = !was && !arms.tiger; arms.tiger = was; arms.reload = 0; arms.cool = .2; play('reload'); }
     if (input.swap) { if (arms.knife) arms.blade = (arms.blade+1) % BLADES.length; else swapGun(arms); play('reload'); }
     if (input.reload && !arms.knife) { startReload(arms); play('reload'); }
     input.swap = input.reload = input.melee = false;
@@ -94,8 +95,8 @@
       const w = BLADES[arms.blade]; arms.swing = 1/w.rate; play('melee');
       const f = [-Math.sin(p.yaw), -Math.cos(p.yaw)];
       for (const g of targets) { const dx = g.x-p.x, dz = g.z-p.z, q = Math.hypot(dx,dz);
-        if (!g.dead && q < w.range && Math.abs(g.y-p.y) < 2 && (dx*f[0]+dz*f[1])/(q||1) > .4) damage(g, w.damage, [g.x,2,g.z]); }
-    } else if (input.fire && !arms.knife && tryFire(arms)) fire(eye, dir, head);
+        if (!g.dead && q < w.range && Math.abs(g.y-p.y) < 2 && (dx*f[0]+dz*f[1])/(q||1) > .4) damage(g, w.damage*power(fighter,colour), [g.x,2,g.z]); }
+    } else if (input.fire && !arms.knife && !arms.tiger && tryFire(arms)) fire(eye, dir, head);
     for (const g of targets) if (g.dead) { g.dead = Math.max(0, g.dead-dt); if (!g.dead) g.hp = 100; }
   };
   const scene = (eye, yaw, pitch, hipY, dt) => {
@@ -104,7 +105,7 @@
     const swing = arms.swing ? arms.swing*w.rate*1.6 - .5 : 0;
     const hold = input.third ? M.mul(at(p.x,hipY+.6,p.z,0,yaw), at(.5,0,-.95,pitch+swing))
       : M.mul(M.mul(at(...eye,0,yaw), at(0,0,0,pitch)), at(.28,-.3,-.75,swing));
-    renderer.mesh(gunMesh[w.name], hold);
+    if (!arms.tiger) renderer.mesh(gunMesh[w.name], hold);
     if ((flash -= dt) > 0) renderer.mesh(spark, M.mul(hold, at(0,0,-1.2)));
     if (impact && (impact.life -= dt) > 0) renderer.mesh(spark, at(...impact.point,0,0,impact.size||1));
     for (const o of [...pops]) {
@@ -117,7 +118,7 @@
     }
     $('dot').style.background = (mark -= dt) > 0 ? '#f22' : '#fff';
     const g = GUNS[arms.i];
-    $('ammo').textContent = arms.knife ? BLADES[arms.blade].name : g.name + '  ' + (arms.reload ? 'reloading' : arms.ammo[arms.i] + ' / ' + g.mag);
+    $('ammo').textContent = arms.tiger ? 'Tiger Fist' : arms.knife ? BLADES[arms.blade].name : g.name + '  ' + (arms.reload ? 'reloading' : arms.ammo[arms.i] + ' / ' + g.mag);
   };
   let rides = [], ride = null, orbit = Math.PI, tilted = 0;
   const rideMesh = {};
@@ -129,7 +130,7 @@
   let scoped = false, lock = null;
   // aim assist: locks on to a target near the crosshair and eases back to it
   const assist = (dt, lift) => {
-    if (SETTINGS.assist === false || ride || arms.knife || input.view === 1) return lock = null;
+    if (SETTINGS.assist === false || ride || arms.knife || arms.tiger || input.view === 1) return lock = null;
     const from = [p.x, p.y+(p.crouched ? 1.3 : 2.1)+lift, p.z];
     const off = g => { const dx = g.x-from[0], dy = g.y+1.4-from[1], dz = g.z-from[2], flat = Math.hypot(dx,dz);
       const yaw = Math.atan2(-dx,-dz)-p.yaw;
@@ -155,11 +156,65 @@
   $('ammo').onclick = () => $('armory').hidden = !$('armory').hidden;
   $('assist').onchange = e => { SETTINGS.assist = e.target.checked; };
   $('assist').checked = SETTINGS.assist !== false;
+  let fighter = newFighter(), colour = 'red', clock = 0, flame = {};
+  const push = (g, dist) => {
+    const dx = g.x-p.x, dz = g.z-p.z, q = Math.hypot(dx,dz) || 1;
+    const x = g.x+dx/q*dist, z = g.z+dz/q*dist;
+    if (survival() && !hit({x, y:g.y, z}, world.solids, 2.4)) { g.x = x; g.z = z; }
+    g.cool = Math.max(g.cool || 0, .8); g.seen = 0;
+  };
+  // hits every target within range and inside the arc (-1 = all around)
+  const area = (range, arc, amount, knock) => {
+    let landed = 0;
+    for (const g of targets) { const dx = g.x-p.x, dz = g.z-p.z, q = Math.hypot(dx,dz);
+      if (!g.dead && q < range && Math.abs(g.y-p.y) < 3 && (-dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw))/(q||1) >= arc) {
+        damage(g, amount*power(fighter,colour), [g.x,g.y+2,g.z]); push(g, knock); landed++; } }
+    return landed;
+  };
+  const martial = (eye, dir, dt) => {
+    const f = fighter; clock += dt;
+    if (input.aura) { const was = f.aura; cycleAura(f, p.health); play('reload');
+      if (f.aura === 2 && was !== 2) { play('launcher'); area(8, -1, 5, 2); } }
+    tickFighter(f, dt, colour, f.aura && input.jet);
+    if (arms.tiger && !ride) {
+      if (input.fire) { const s = strike(f); if (s) { play('melee');
+        if (area(3.6, .4, s.damage, s.step > 2 ? 1.5 : .3)) f.hits++; else f.hits = 0; } }
+      for (let n = 0; n < 6; n++) if (input['s'+n] && useSkill(f, n, p)) {
+        if (n === 0) { f.barrage = 6; }
+        if (n === 1) { area(5, -1, 35, 2.5); play('melee'); }
+        if (n === 2) { area(f.aura ? 18 : 8, .9, 45, 3); play('shotgun');
+          booms.push({point:[p.x-Math.sin(p.yaw)*4, p.y+1.6, p.z-Math.cos(p.yaw)*4], life:.25}); }
+        if (n === 3) { p.leap = .45; p.vy = 9; p.grounded = false; }
+        if (n === 4) f.rage = 10;
+        if (n === 5) f.charge = .8;
+      }
+    }
+    if (f.barrage && !f.cool) { f.barrage--; f.cool = .09; f.swing = .15; area(3.8, .4, 9, .2); play('melee'); }
+    if (f.charge && !(f.charge = Math.max(0, f.charge-dt))) {
+      const from = [p.x, p.y+1.9, p.z], d = [-Math.sin(p.yaw)*Math.cos(p.pitch), Math.sin(p.pitch), -Math.cos(p.yaw)*Math.cos(p.pitch)];
+      explode(castRay(from, d, 70, world.solids, targets).point);
+    }
+    for (let n = 0; n < 6; n++) input['s'+n] = false;
+    input.aura = false;
+    for (let n = 0; n < 6; n++) { const b = document.querySelector('[data-act=s'+n+']');
+      b.hidden = !arms.tiger || !!ride; b.textContent = f.cds[n] ? Math.ceil(f.cds[n]) : SKILLS[n][0]; }
+    $('au').style.width = f.energy+'%';
+  };
+  const drawAura = () => {
+    const f = fighter;
+    if (!f.aura && !f.rage && !f.charge) return;
+    for (let i = 0; i < (f.aura === 2 ? 26 : 14); i++) {
+      const t = (clock*1.8 + i*.37) % 1, a = i*2.4 + clock, r = .75 + (f.aura === 2 ? .5 : 0)*t, k = (1-t)*(f.aura === 2 ? 1.6 : 1);
+      renderer.mesh(flame[colour], M.mul(at(p.x+Math.cos(a)*r, p.y+t*2.8, p.z+Math.sin(a)*r), [k,0,0,0, 0,k*1.6,0,0, 0,0,k,0, 0,0,0,1]));
+    }
+    if (f.charge) { const k = 4*(.9-f.charge); renderer.mesh(flame.white, M.mul(at(p.x-Math.sin(p.yaw)*1.4, p.y+2, p.z-Math.cos(p.yaw)*1.4), [k,0,0,0, 0,k,0,0, 0,0,k,0, 0,0,0,1])); }
+  };
+  $('colour').onchange = e => colour = e.target.value;
   const survival = () => match && match.mode === 'survival';
   window.startMatch = (mode, level, minutes) => {
     match = newMatch(mode, level, minutes); near = near || makeGrid(world.solids);
     props = makeProps(world.solids); nades = []; booms = []; stock = 3; kick = 0;
-    Object.assign(p, newPlayer()); Object.assign(arms, newArms()); pickups = []; pose = null; rides = makeRides(world.solids); ride = null;
+    Object.assign(p, newPlayer()); Object.assign(arms, newArms()); pickups = []; pose = null; fighter = newFighter(); rides = makeRides(world.solids); ride = null;
     targets.length = 0;
     if (mode === 'free') targets.push(...makeTargets());
     else for (let i = 0; i < 3; i++) targets.push(spawnEnemy(level, p, near));
@@ -172,7 +227,7 @@
         if (Math.random() < .6) pickups.push({x:e.x, y:e.y, z:e.z, type: Math.random() < .7 ? 'health' : 'fuel'});
         continue;
       }
-      const d = tickEnemy(e, p, match.level, dt, world.solids, near);
+      const d = defence(fighter) * tickEnemy(e, p, match.level, dt, world.solids, near);
       if (e.shot > .07) play('rifle');
       if (d && ride) hitRide(ride, e.rocket ? 30 : d, e.rocket);
       else if (d) { p.health = Math.max(0, p.health-d); document.body.classList.add('ouch');
@@ -233,11 +288,12 @@
     input.lookX = input.lookY = 0;
     p.yaw -= input.aimX*SETTINGS.turn*dt; p.pitch = limit(p.pitch - input.aimY*SETTINGS.turn*.6*dt);
     const ox = p.x, oz = p.z;
-    p.mult = (arms.knife ? BLADES[arms.blade] : GUNS[arms.i]).speed; if (input.use && !paused) useRide();
+    p.mult = (arms.tiger ? 1.15 : (arms.knife ? BLADES[arms.blade] : GUNS[arms.i]).speed) * moveBoost(fighter);
+    if (fighter.aura && input.jet) p.fuel = 100; if (input.use && !paused) useRide();
     input.use = false;
     if (input.scope) scoped = !scoped;
     input.scope = false;
-    if (ride || arms.knife || !match || match.over) scoped = false;
+    if (ride || arms.knife || arms.tiger || !match || match.over) scoped = false;
     const wasThird = input.third; if (scoped) input.third = false;
     if (dt) assist(dt, input.third ? 1.2 : 0);
     if (ride) {
@@ -280,6 +336,7 @@
     if (ride) tickArms(arms, dt);
     else if (input.view === 1) combat(head, dir, head, dt);
     else combat(eye, M.norm(M.sub(at_, eye)), head, dt);
+    if (match && !paused) martial(eye, dir, dt);
     if (match && !match.over && !paused) updateBlasts(dt);
     if (survival() && !match.over) enemies(dt);
     if (match && !match.over) { tickMatch(match, dt, p.health); if (match.over) showResults(match); }
@@ -291,10 +348,12 @@
     if (input.third) {
       const o = {...pose, ar: arms.swing ? .3 + arms.swing*5 : arms.knife ? .7 : 1.5+pitch, er: arms.knife ? .8 : .1};
       if (!arms.knife) { o.al = 1.25+pitch; o.el = .5; }
+      if (arms.tiger) { const k = fighter.swing*6, left = fighter.combo % 2;
+        o.al = .9+(left ? k : 0); o.ar = .9+(left ? 0 : k); o.el = o.er = fighter.swing ? .2 : 1.6; }
       if (!near && ride && ride.type === 'bike') hipY = drawPerson(renderer, parts, {...p, y:p.y+.15, grounded:false}, {...pose, hl:1.4, kl:-1.3, hr:1.4, kr:-1.3, al:1.2, ar:1.2, el:.4, er:.4, lean:-.3}, 0, 0);
       else if (!near && !ride) hipY = drawPerson(renderer, parts, p, o, Math.max(-1.4, Math.min(1.4, turn)), pitch*.6);
     }
-    drawBlasts(dt); drawFoes();
+    drawBlasts(dt); drawFoes(); drawAura();
     for (const o of rides) if (input.third || o !== ride) renderer.mesh(rideMesh[o.type], at(o.x,o.y,o.z,o.pitch,o.yaw));
     const useButton = document.querySelector('[data-act=use]');
     useButton.hidden = !ride && !nearRide(); useButton.textContent = ride ? 'Exit' : 'Drive';
@@ -303,7 +362,7 @@
     $('hp').style.width = p.health+'%'; $('st').style.width = p.stamina+'%'; $('fu').style.width = p.fuel+'%';
     frames++;
     if (now-since > 500) {
-      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.12.0' + (ride ? ', vehicle ' + Math.ceil(ride.hp) + '%' : '') + ', grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
+      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.13.0' + (ride ? ', vehicle ' + Math.ceil(ride.hp) + '%' : '') + ', grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
       frames = 0; since = now;
     }
     requestAnimationFrame(loop);

@@ -6,7 +6,7 @@ const P = {walk:8, sprint:13, crouch:4, fly:16, jump:10, gravity:28, jet:45, jet
 const LAND = [[-150,150,-150,150],[150,232,-60,60]];
 const onLand = (x,z) => LAND.some(([a,b,c,d]) => x >= a && x <= b && z >= c && z <= d);
 const newPlayer = () => ({x:17,y:0,z:8,vy:0,yaw:0,pitch:0,health:100,stamina:100,fuel:100,
-  grounded:true,crouched:false,tired:false,slide:0,sx:0,sz:0,flying:false,running:false});
+  grounded:true,crouched:false,tired:false,slide:0,leap:0,sx:0,sz:0,flying:false,running:false});
 // the highest solid overlapping the player, so stairs and landings work
 function hit(p, solids, h) {
   const r = P.radius;
@@ -49,9 +49,11 @@ function stepPlayer(p, i, dt, solids) {
   const drag = wet && p.y < 0 ? .5 : 1;
   const vx = p.slide ? p.sx*fast : (i.mx*c - i.mz*s)*k*speed*drag;
   const vz = p.slide ? p.sz*fast : (-i.mx*s - i.mz*c)*k*speed*drag;
+  let mx = vx, mz = vz;
+  if (p.leap > 0) { p.leap -= dt; mx = -s*24; mz = -c*24; }   // Predator Step
   const n = 4, t = dt/n;
   for (let j = 0; j < n; j++) {
-    for (const [axis, v] of [['x',vx],['z',vz]]) {
+    for (const [axis, v] of [['x',mx],['z',mz]]) {
       const old = p[axis];
       p[axis] = Math.max(-P.edge, Math.min(P.edge, old + v*t));
       if (p.y < 0 && onLand(p.x,p.z)) { if (p.y > -2.5) p.y = 0; else p[axis] = old; }

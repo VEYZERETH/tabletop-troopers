@@ -38,6 +38,9 @@ p{margin:4px 0;font-size:.85rem}
 #mapview{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;border:3px solid #22303c;border-radius:8px}
 #mapview[hidden]{display:none}
 [data-act=use]{left:50%;margin-left:-34px;bottom:30%;background:#2e8b57cc}[data-act=use][hidden]{display:none}
+[data-act=s0]{left:calc(50% + -171px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}[data-act=s1]{left:calc(50% + -113px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}[data-act=s2]{left:calc(50% + -55px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}[data-act=s3]{left:calc(50% + 3px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}[data-act=s4]{left:calc(50% + 61px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}[data-act=s5]{left:calc(50% + 119px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}
+[data-act][hidden]{display:none}
+[data-act=aura]{left:100px;bottom:314px;background:#7a3fb0cc}@media (orientation:landscape){[data-act=aura]{left:268px;bottom:36px}}
 #stick{display:none;position:fixed;width:110px;height:110px;margin:-55px;border-radius:50%;background:#fff4;pointer-events:none}
 #stick i{position:absolute;left:30px;top:30px;width:50px;height:50px;border-radius:50%;background:#fffc}
 #dot{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px;pointer-events:none;z-index:2;color:#fff;background:none!important}
@@ -55,7 +58,7 @@ p{margin:4px 0;font-size:.85rem}
 <header><p id="info"></p><div id="bars">
 <div title="Health"><i id="hp" style="background:#d9433b"></i></div>
 <div title="Stamina"><i id="st" style="background:#f2c230"></i></div>
-<div title="Jetpack fuel"><i id="fu" style="background:#e8732c"></i></div></div><p id="ammo"></p></header>
+<div title="Jetpack fuel"><i id="fu" style="background:#e8732c"></i></div></div><div id="bars"><div title="Aura"><i id="au" style="background:#a45be0"></i></div></div><p id="ammo"></p></header>
 <div id="dot"></div><div id="scope" hidden></div><div id="armory" hidden></div><div id="stick"><i></i></div>
 <button data-act="jet">Jetpack</button>
 <button data-act="jump">Jump</button>
@@ -65,13 +68,13 @@ p{margin:4px 0;font-size:.85rem}
 <button data-act="free">Look</button>
 <button data-act="fire">Fire</button><button data-act="reload">Reload</button>
 <button data-act="melee">Melee</button><button data-act="swap">Switch</button>
-<button data-act="nade">Grenade</button><button data-act="use" hidden>Drive</button><button data-act="scope">Scope</button><button id="map">Map</button><canvas id="mapview" hidden></canvas>
+<button data-act="nade">Grenade</button><button data-act="use" hidden>Drive</button><button data-act="scope">Scope</button><button data-act="aura">Aura</button><button data-act="s0" hidden></button><button data-act="s1" hidden></button><button data-act="s2" hidden></button><button data-act="s3" hidden></button><button data-act="s4" hidden></button><button data-act="s5" hidden></button><button id="map">Map</button><canvas id="mapview" hidden></canvas>
 <button id="gear">Settings</button>
 <div id="panel" hidden><p>Drag any button to move it. Tap one, then change its size.</p>
 <label>Button size<input id="size" type="range" min="48" max="130"></label>
 <label>Look sensitivity<input id="look" type="range" min=".4" max="2.5" step=".1"></label>
 <label>Fire stick turn speed<input id="turn" type="range" min="1" max="5" step=".2"></label>
-<label><input id="assist" type="checkbox" style="width:auto"> Aim assist</label><br><button id="reset">Reset layout</button> <button id="done">Done</button> <button id="quit">Quit to menu</button></div>
+<label><input id="assist" type="checkbox" style="width:auto"> Aim assist</label><br><label>Aura colour <select id="colour"><option value="red">Red: power</option><option value="blue">Blue: lasts longer</option><option value="white">White: balanced</option></select></label><br><button id="reset">Reset layout</button> <button id="done">Done</button> <button id="quit">Quit to menu</button></div>
 <div id="menu"><h2>Tabletop Troopers</h2><p id="result"></p>
 <label>Mode <select id="mode"><option value="survival">Survival</option><option value="free">Free roam practice</option></select></label>
 <label>Enemies <select id="level"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>
@@ -93,6 +96,7 @@ p{margin:4px 0;font-size:.85rem}
 <script src="blast.js"></script>
 <script src="map.js"></script>
 <script src="modes.js"></script>
+<script src="martial.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

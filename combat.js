@@ -1,7 +1,7 @@
 'use strict';
 // Ammo, reload and hit rules (no graphics).
 const GUNS = WEAPONS.filter(w => w.type !== 'melee'), BLADES = WEAPONS.filter(w => w.type === 'melee');
-const newArms = () => ({i:0, ammo:GUNS.map(g=>g.mag), cool:0, reload:0, swing:0, blade:0});
+const newArms = () => ({i:0, ammo:GUNS.map(g=>g.mag), cool:0, reload:0, swing:0, blade:0, knife:false, tiger:false});
 function startReload(a) { if (!a.reload && a.ammo[a.i] < GUNS[a.i].mag) a.reload = GUNS[a.i].reload; }
 function tickArms(a, dt) {
   a.cool = Math.max(0, a.cool-dt); a.swing = Math.max(0, a.swing-dt);
