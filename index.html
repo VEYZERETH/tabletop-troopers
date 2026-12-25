@@ -51,6 +51,13 @@ p{margin:4px 0;font-size:.85rem}
 #scope[hidden],#armory[hidden]{display:none}
 #armory{position:fixed;inset:60px 16px;z-index:8;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start;padding:10px;background:#22303cee;border-radius:12px}
 #armory button{padding:10px;font:inherit}#ammo{cursor:pointer}
+#inventory{position:fixed;inset:60px 12px 18px;z-index:8;overflow:auto;padding:14px;background:#18232df2;color:#fff;border:1px solid #ffffff55;border-radius:14px}
+#inventory[hidden]{display:none}#inventory h3{margin:4px 0 10px}#inventory .inv-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#inventory .inv-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#inventory .inv-item{padding:10px;border:1px solid #ffffff44;border-radius:9px;background:#ffffff12;color:#fff;text-align:left;min-height:70px}
+#inventory .inv-item.equipped{border:2px solid #e8bd55;background:#b8862b33}
+#inventory .inv-item small{display:block;opacity:.75;margin-top:4px}
+#inventory .inv-close{padding:8px 12px;border:0;border-radius:8px;background:#d0a34b;color:#17202a;font-weight:700}
 [data-act=scope]{left:16px;bottom:398px}@media (orientation:landscape){[data-act=scope]{left:268px;bottom:120px}}
 </style>
 </head>
@@ -60,7 +67,7 @@ p{margin:4px 0;font-size:.85rem}
 <div title="Health"><i id="hp" style="background:#d9433b"></i></div>
 <div title="Stamina"><i id="st" style="background:#f2c230"></i></div>
 <div title="Jetpack fuel"><i id="fu" style="background:#e8732c"></i></div></div><div id="bars"><div title="Aura"><i id="au" style="background:#a45be0"></i></div></div><p id="ammo"></p></header>
-<div id="dot"></div><div id="scope" hidden></div><div id="armory" hidden></div><div id="stick"><i></i></div>
+<div id="dot"></div><div id="scope" hidden></div><div id="armory" hidden></div><section id="inventory" hidden></section><div id="stick"><i></i></div>
 <button data-act="jet">Jetpack</button>
 <button data-act="jump">Jump</button>
 <button data-act="crouch">Crouch</button>
@@ -83,6 +90,7 @@ p{margin:4px 0;font-size:.85rem}
 <button id="start">Start</button></div>
 <button id="full">Full screen</button>
 <script src="data.js"></script>
+<script src="inventory.js"></script>
 <script src="guns.js"></script>
 <script src="combat.js"></script>
 <script src="sound.js"></script>

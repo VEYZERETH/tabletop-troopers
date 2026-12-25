@@ -1,48 +1,28 @@
 'use strict';
 (() => {
   const $ = id => document.getElementById(id), canvas = $('view'), info = $('info');
+  const inventory = new PlayerInventory(WEAPONS);
   let foeParts, match = null, near, pickups = [], kit, renderer, land, parts, world, pose, phase = 0, turn = 0, tilt = 0;
   const build = () => {
     renderer = new Renderer(canvas); world = buildWorld();
     land = renderer.upload(world.mesh); parts = buildParts(renderer); foeParts = buildParts(renderer, [.75,.2,.18]);
   };
   const gunMesh = {}, arms = newArms(), targets = makeTargets(), pops = [];
+  const applyEquippedLoadout = () => {
+    const firearm = inventory.state.equipped.firearm, melee = inventory.state.equipped.melee;
+    const gi = GUNS.findIndex(w => w.name === firearm), bi = BLADES.findIndex(w => w.name === melee);
+    if (gi >= 0 && inventory.owns(firearm)) arms.i = gi;
+    if (bi >= 0 && inventory.owns(melee)) arms.blade = bi;
+  };
+  applyEquippedLoadout();
   let dummy, spark, flash = 0, mark = 0, impact;
   const solidMesh = f => { const m = new Mesh(); f(m); return renderer.upload(m); };
   const buildArms = () => {
     for (const w of WEAPONS) gunMesh[w.name] = solidMesh(m => {
       return w.type === 'melee' ? bladeModel(m, w) : gunModel(m, w);
     });
-    dummy = solidMesh(m => {
-      const shell=[.79,.82,.85], joint=[.52,.57,.62], accent=[.68,.72,.76];
-      const tubeAt = (cx,cz,rings,depth,col) => {
-        const part=new Mesh(); tube(part,rings,depth,()=>col,14);
-        for (let i=0;i<part.data.length;i+=9) {
-          part.data[i]+=cx; part.data[i+2]+=cz;
-        }
-        m.data.push(...part.data);
-      };
-      // Narrow waist, shaped chest and pelvis create a clean store-mannequin silhouette.
-      tubeAt(0,0,[[.72,.15],[.82,.19],[.96,.18],[1.18,.24],[1.39,.29],[1.49,.20]],.76,shell);
-      ball(m,0,.79,0,.19,.15,.14,shell);
-      tubeAt(0,0,[[1.43,.065],[1.60,.075]],.9,accent);
-      ball(m,0,1.79,0,.155,.19,.145,shell);
-      // Featureless face keeps the target recognisably mannequin-like.
-      for (const side of [-1,1]) {
-        ball(m,side*.30,1.37,0,.105,.115,.105,shell);
-        tubeAt(side*.37,0,[[.66,.055],[.78,.074],[1.02,.082],[1.25,.095],[1.39,.105]],.82,shell);
-        ball(m,side*.37,.67,0,.067,.07,.067,joint);
-        ball(m,side*.37,.57,-.005,.058,.09,.06,shell);
-        // Slim articulated legs with distinct knees and feet.
-        tubeAt(side*.145,0,[[.09,.075],[.18,.105],[.42,.115],[.68,.125],[.82,.14]],.82,shell);
-        ball(m,side*.145,.43,0,.105,.10,.095,accent);
-        ball(m,side*.145,.075,-.075,.105,.07,.17,shell);
-      }
-      // Small joint collars define the elbows and wrists without breaking the smooth form.
-      for (const side of [-1,1]) {
-        ball(m,side*.37,.93,0,.075,.07,.075,accent);
-      }
-    });
+    dummy = solidMesh(m => { m.box(0,0,0, .3,.9,.3, [.45,.3,.18]); m.box(0,.9,0, 1,.95,.4, [.9,.25,.2]);
+      m.box(0,1.15,.22, .45,.45,.05, [1,1,1]); m.box(0,1.15,-.22, .45,.45,.05, [1,1,1]); m.box(0,1.85,0, .55,.55,.55, [.95,.8,.4]); });
     kit = {health: solidMesh(m => { m.box(0,0,0, 1,.7,1, [1,1,1]); m.box(0,.7,0, .7,.06,.22, [.9,.15,.15]); m.box(0,.7,0, .22,.07,.7, [.9,.15,.15]); }),
       fuel: solidMesh(m => { m.box(0,0,0, .8,1,.5, [.95,.5,.1]); m.box(0,1,0, .3,.2,.3, [.2,.2,.2]); })};
     box = solidMesh(m => m.box(0,0,0, 1.3,1.3,1.3, [.85,.65,.35]));
@@ -114,7 +94,16 @@
   const combat = (eye, dir, head, dt) => {
     tickArms(arms, dt);
     if (input.melee) { const was = arms.knife; arms.knife = !was && !arms.tiger; arms.tiger = was; arms.reload = 0; arms.cool = .2; play('reload'); }
-    if (input.swap) { if (arms.knife) arms.blade = (arms.blade+1) % BLADES.length; else swapGun(arms); play('reload'); }
+    if (input.swap) {
+      if (arms.knife) {
+        const next = inventory.next('melee'), i = BLADES.findIndex(w => w.name === next);
+        if (i >= 0) { arms.blade = i; inventory.equip(next); }
+      } else {
+        const next = inventory.next('firearm'), i = GUNS.findIndex(w => w.name === next);
+        if (i >= 0) { arms.i = i; inventory.equip(next); }
+      }
+      play('reload'); renderInventory();
+    }
     if (input.reload && !arms.knife) { startReload(arms); play('reload'); }
     input.swap = input.reload = input.melee = false;
     if (input.fire && arms.knife && !arms.swing && !arms.cool) {
@@ -176,10 +165,46 @@
     explode([o.x, o.y+1, o.z]);
     setTimeout(() => rides.push(makeRides(world.solids).find(n => n.type === o.type)), 30000);
   };
-  const pickGun = i => { arms.i = i; arms.knife = false; arms.reload = 0; $('armory').hidden = true; play('reload'); };
-  GUNS.forEach((g,i) => { const b = document.createElement('button'); b.textContent = g.name + ' · ' + g.type;
-    b.onclick = () => pickGun(i); $('armory').appendChild(b); });
-  $('ammo').onclick = () => $('armory').hidden = !$('armory').hidden;
+  const pickGun = i => {
+    const weapon = GUNS[i];
+    if (!weapon || !inventory.owns(weapon.name)) { note([p.x,p.y+2,p.z], 'Not owned'); return; }
+    arms.i = i; arms.knife = false; arms.tiger = false; arms.reload = 0;
+    $('armory').hidden = true; $('inventory').hidden = true; play('reload');
+  };
+  const equipInventoryItem = name => {
+    const result = inventory.equip(name);
+    if (!result.ok) return;
+    if (result.slot === 'firearm') {
+      const i = GUNS.findIndex(w => w.name === name);
+      if (i >= 0) { arms.i = i; arms.knife = false; arms.tiger = false; arms.reload = 0; }
+    } else {
+      const i = BLADES.findIndex(w => w.name === name);
+      if (i >= 0) { arms.blade = i; arms.knife = true; arms.tiger = false; arms.reload = 0; }
+    }
+    renderInventory(); play('reload');
+  };
+  const renderInventory = () => {
+    const panel = $('inventory');
+    panel.innerHTML = '<div class="inv-head"><h3>Weapon Inventory</h3><button class="inv-close" id="inventoryClose">Close</button></div>' +
+      '<p>Owned weapons only. Catalogue weapons must be acquired before they can be equipped.</p>';
+    for (const kind of ['firearm','melee']) {
+      const title = document.createElement('h3'); title.textContent = kind === 'firearm' ? 'Firearms' : 'Melee weapons'; panel.appendChild(title);
+      const grid = document.createElement('div'); grid.className = 'inv-grid';
+      const equipped = inventory.state.equipped[kind];
+      for (const w of inventory.list(kind)) {
+        const b = document.createElement('button'); b.className = 'inv-item' + (w.name === equipped ? ' equipped' : '');
+        const bound = inventory.isBound(w.name) ? ' · Bound to Veyzereth' : '';
+        b.innerHTML = '<strong></strong><small></small>';
+        b.querySelector('strong').textContent = w.name;
+        b.querySelector('small').textContent = (w.name === equipped ? 'EQUIPPED' : 'Tap to equip') + bound;
+        b.onclick = () => equipInventoryItem(w.name); grid.appendChild(b);
+      }
+      panel.appendChild(grid);
+    }
+    const close = panel.querySelector('#inventoryClose'); if (close) close.onclick = () => panel.hidden = true;
+  };
+  renderInventory();
+  $('ammo').onclick = () => { $('armory').hidden = true; $('inventory').hidden = !$('inventory').hidden; if (!$('inventory').hidden) renderInventory(); };
   $('assist').onchange = e => { SETTINGS.assist = e.target.checked; };
   $('assist').checked = SETTINGS.assist !== false;
   let vel = [0,0], hipYaw = 0, shake = 0, stop = 0, landed = 0, bodyYaw = 0, grounded = true, rolling = false;
@@ -271,7 +296,7 @@
   window.startMatch = (mode, level, minutes) => {
     match = newMatch(mode, level, minutes); near = near || makeGrid(world.solids);
     props = makeProps(world.solids); nades = []; booms = []; stock = 3; kick = 0;
-    Object.assign(p, newPlayer()); Object.assign(arms, newArms()); pickups = []; pose = null; fighter = newFighter(); rides = makeRides(world.solids); ride = null;
+    Object.assign(p, newPlayer()); Object.assign(arms, newArms()); applyEquippedLoadout(); pickups = []; pose = null; fighter = newFighter(); rides = makeRides(world.solids); ride = null;
     targets.length = 0;
     if (mode === 'free') targets.push(...makeTargets());
     else for (let i = 0; i < 3; i++) targets.push(spawnEnemy(level, p, near));
@@ -353,7 +378,7 @@
     p.mult = (arms.tiger ? 1.15 : (arms.knife ? BLADES[arms.blade] : GUNS[arms.i]).speed) * moveBoost(fighter);
     if (fighter.aura && input.jet) p.fuel = 100; if (input.use && !paused) useRide();
     input.use = false;
-    if (input.scope) scoped = !scoped;
+    if (input.scope && $('inventory').hidden) scoped = !scoped;
     input.scope = false;
     if (ride || arms.knife || arms.tiger || !match || match.over) scoped = false;
     const wasThird = input.third; if (scoped) input.third = false;
@@ -434,7 +459,8 @@
       gunAt = body.gun;
       if (body.gun2) renderer.mesh(gunMesh[BLADES[arms.blade].name], body.gun2);
       if (!arms.knife) {   // the sword rides on his back until drawn
-        renderer.mesh(gunMesh[BLADES[arms.blade].name], swordBackMount(body.chest, BLADES[arms.blade]));
+        const c = Math.cos(.55), n = Math.sin(.55);
+        renderer.mesh(gunMesh[BLADES[arms.blade].name], M.mul(body.chest, M.mul([c,n,0,0, -n,c,0,0, 0,0,1,0, .42,1.05,.33,1], at(0,0,0,-1.5708,1.5708))));
       }
       const flow = Math.min(1.2, Math.hypot(...vel)/10) + Math.sin(clock*4)*.08;
       for (const x of [-.24,.24]) renderer.mesh(hero.sash, M.mul(at(p.x, p.y+1.05, p.z, 0, bodyYaw), at(x,0,.3,flow)));
@@ -449,7 +475,7 @@
     $('hp').style.width = p.health+'%'; $('st').style.width = p.stamina+'%'; $('fu').style.width = p.fuel+'%';
     frames++;
     if (now-since > 500) {
-      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.16.1' + (ride ? ', vehicle ' + Math.ceil(ride.hp) + '%' : '') + ', grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
+      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.16.0' + (ride ? ', vehicle ' + Math.ceil(ride.hp) + '%' : '') + ', grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
       frames = 0; since = now;
     }
     requestAnimationFrame(loop);
