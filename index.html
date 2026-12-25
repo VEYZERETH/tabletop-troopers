@@ -20,7 +20,10 @@ p{margin:4px 0;font-size:.85rem}
 [data-act]{position:fixed;width:68px;height:68px;border-radius:50%;border:2px solid #fff;background:#22303c99;color:#fff;font:600 .8rem system-ui;touch-action:none;user-select:none}
 [data-act].on{background:#e8732c}
 .pop{position:fixed;transform:translate(-50%,-50%);color:#fff;text-shadow:0 0 3px #000;pointer-events:none}
-#ammo{margin-top:8px;font-weight:700;white-space:pre}
+#weaponHudRow{display:flex;align-items:center;gap:10px;margin-top:4px;pointer-events:none}
+#ammo{margin:4px 0 0;font-weight:700;white-space:pre;pointer-events:auto}
+#inventoryButton{pointer-events:auto;touch-action:manipulation;position:relative;z-index:7;margin-top:4px;padding:7px 12px;min-height:34px;border:1px solid #ffffffbb;border-radius:8px;background:#22303cdd;color:#fff;font:700 .78rem system-ui;box-shadow:0 2px 5px #0003}
+#inventoryButton:active{background:#b8862b;color:#17202a}
 [data-act=jet]{left:16px;bottom:230px}[data-act=jump]{left:100px;bottom:230px}
 [data-act=fire]{right:28px;bottom:44px;width:96px;height:96px;background:#c0392bcc}
 [data-act=reload]{right:16px;bottom:170px}[data-act=swap]{right:16px;bottom:254px}[data-act=camera]{right:16px;bottom:338px}[data-act=melee]{right:16px;bottom:422px}[data-act=slide]{right:100px;bottom:170px}[data-act=crouch]{right:100px;bottom:254px}[data-act=free]{right:100px;bottom:338px}
@@ -66,7 +69,7 @@ p{margin:4px 0;font-size:.85rem}
 <header><p id="info"></p><div id="bars">
 <div title="Health"><i id="hp" style="background:#d9433b"></i></div>
 <div title="Stamina"><i id="st" style="background:#f2c230"></i></div>
-<div title="Jetpack fuel"><i id="fu" style="background:#e8732c"></i></div></div><div id="bars"><div title="Aura"><i id="au" style="background:#a45be0"></i></div></div><p id="ammo"></p></header>
+<div title="Jetpack fuel"><i id="fu" style="background:#e8732c"></i></div></div><div id="bars"><div title="Aura"><i id="au" style="background:#a45be0"></i></div></div><div id="weaponHudRow"><p id="ammo">G17</p><button id="inventoryButton" type="button" aria-label="Open weapon inventory">Inventory</button></div></header>
 <div id="dot"></div><div id="scope" hidden></div><div id="armory" hidden></div><section id="inventory" hidden></section><div id="stick"><i></i></div>
 <button data-act="jet">Jetpack</button>
 <button data-act="jump">Jump</button>

@@ -234,11 +234,14 @@
     if (close) close.onclick = () => { panel.hidden = true; };
   };
   renderInventory();
-  $('ammo').onclick = () => {
+  const toggleInventory = () => {
     $('armory').hidden = true;
     $('inventory').hidden = !$('inventory').hidden;
     if (!$('inventory').hidden) renderInventory();
   };
+  // Dedicated, visible mobile entry point. Keep the ammo label as a secondary shortcut.
+  $('inventoryButton').onclick = toggleInventory;
+  $('ammo').onclick = toggleInventory;
   $('assist').onchange = e => { SETTINGS.assist = e.target.checked; };
   $('assist').checked = SETTINGS.assist !== false;
   let vel = [0,0], hipYaw = 0, shake = 0, stop = 0, landed = 0, bodyYaw = 0, grounded = true, rolling = false;
@@ -508,7 +511,7 @@
     $('hp').style.width = p.health+'%'; $('st').style.width = p.stamina+'%'; $('fu').style.width = p.fuel+'%';
     frames++;
     if (now-since > 500) {
-      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.17.0' + (ride ? ', vehicle ' + Math.ceil(ride.hp) + '%' : '') + ', grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
+      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.17.1' + (ride ? ', vehicle ' + Math.ceil(ride.hp) + '%' : '') + ', grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
       frames = 0; since = now;
     }
     requestAnimationFrame(loop);

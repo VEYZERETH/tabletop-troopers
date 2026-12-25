@@ -1,5 +1,12 @@
 # GYLPH — Master Game Vision & Staged Build Roadmap
 
+## Stage 1.1 — Inventory visibility correction (v0.17.1)
+
+The initial v0.17.0 inventory entry point was only the small weapon/ammo text label. This was too subtle for mobile. v0.17.1 adds a dedicated **Inventory** button beside that label and keeps the label as a secondary shortcut.
+
+Acceptance checks: the button is visible on mobile and desktop; opens the owned-items panel; shows Firearms and Melee sections; equipped items are highlighted; selecting an owned item equips it; Close hides the panel; ammo label still opens it; service-worker cache version is v0.17.1.
+
+
 **Project baseline:** Tabletop Troopers browser/WebGL prototype, currently labelled v0.16.x.  
 **Player identity:** The player character is Veyzereth. Veyzereth and Veyzereth's Fang are exclusive; nobody else may play as Veyzereth or own/use that weapon. Fang is never sold or traded.
 
