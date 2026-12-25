@@ -8,3 +8,4 @@ Done: big map, houses, movement, cameras, 29 guns, 2 melee, grenades, vehicles, 
 6. Living country: people, ageing, births, deaths, offline time, president duties, economy, police, army, crime, disasters, raids
 7. RPG life: trainers and NPCs, quests, factions, races, professions, prestige, infamy, jail, trade, loans, mounts, nine realms, Tower, story
 8. Friends and app: Android app, hotspot play, team matches, gamepad, tutorial, polish
+9. Customisation: hairstyles, colours, complexion, clothes, markings

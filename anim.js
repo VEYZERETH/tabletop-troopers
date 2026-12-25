@@ -33,7 +33,7 @@ function targetPose(p, phase, move) {
   else if (p.flying) o = {hl:.2,kl:-.5,hr:-.1,kr:-.7,al:-.3,el:.4,ar:-.3,er:.4,lean:-.25};
   else if (!p.grounded) o = {hl:1.2,kl:-1.7,hr:.6,kr:-1.4,al:2,el:.5,ar:1.6,er:.8,lean:-.15};
   else {
-    const a = p.running ? 1 : .55*move, bend = p.running ? 1.6 : .8*move;
+    const a = p.running ? 1.15 : .75*move, bend = p.running ? 1.8 : 1.15*move;
     o.hl = s*a; o.hr = -s*a; o.al = -s*a; o.ar = s*a;
     o.kl = -Math.max(0,c)*bend; o.kr = -Math.max(0,-c)*bend;
     o.el = o.er = p.running ? 1.4 : .25; o.lean = p.running ? -.3 : 0;
@@ -63,8 +63,12 @@ function reach(s, t, side) {
 // where the weapon and both hands sit, in chest space
 function grip(h, lean) {
   const w = h.w, long = !['pistol','melee'].includes(w.type);
-  let at_ = long ? [.16,.55,-.32] : [.06,.7,-.8], tip = h.pitch - lean, right = [0,-.15,.1], left = [-.05,-.2,.08];
-  if (w.type === 'melee') { at_ = [.42,.35,-.6]; tip = h.swing > 0 ? -.9 + h.swing*2.4 : .75; right = [0,0,.05]; left = null; }
+  let at_ = long ? [.16,.55,-.32] : [.08,.74,-1.08], tip = h.pitch - lean, right = [0,-.15,.1], left = [-.05,-.2,.08];
+  if (w.type === 'melee') {
+    const s = h.swing, two = w.name === 'Ruler Sword';   // raise, then cut down through
+    at_ = two ? [.04,.28,-.7] : [.42,.3,-.72]; tip = .95; right = [0,0,.02]; left = two ? [0,0,.2] : null;
+    if (s > 0) { const u = 1-Math.min(1,s); tip = 2.3-u*3.2; at_ = [at_[0], 1.15-u*1, -.45-Math.sin(u*Math.PI)*.45]; }
+  }
   else if (long) left = w.type === 'launcher' ? [0,-.12,-.55] : [0,-.05,Math.max(-.6, .2-w.look[1]-.15)];
   const busy = Math.sin(Math.PI*h.reload);          // reload: left hand fetches a magazine
   tip -= busy*.35;
@@ -75,16 +79,17 @@ function grip(h, lean) {
   return {gun, right: move(gun,right), left: lh};
 }
 function drawPerson(r, parts, p, o, headTurn, headTilt, hold) {
-  const hip = p.slide > 0 ? .4 : p.grounded ? hipHeight(o) : 1.2;
+  const hip = (o.hip || (p.slide > 0 ? .4 : p.grounded ? hipHeight(o) : 1.2)) + (o.bob || 0);
   let root = M.mul(at(p.x,p.y,p.z,0,p.yaw), at(0,hip,0));
   if (p.roll > 0)   // somersault around the middle of the body
     root = M.mul(at(p.x,p.y+.8,p.z,0,p.yaw), M.mul(at(0,0,0,-(1-p.roll/.5)*Math.PI*2), at(0,-.3,0)));
-  const chest = M.mul(root, at(0,0,0,o.lean));
+  const chest = M.mul(root, at(0,0,0,o.lean,o.twist||0));
+  const legs = M.mul(root, at(0,0,0,0,o.hipYaw||0));
   r.mesh(parts.torso, chest);
-  r.mesh(parts.head, M.mul(chest, at(0,.8,0,headTilt,headTurn)));
+  r.mesh(parts.head, M.mul(chest, at(0,.8,0,o.tilt ?? headTilt,headTurn-(o.twist||0))));
   const g = hold && (hold.fist ? {right:hold.right, left:hold.left} : grip(hold, o.lean));
   for (const [x,h,k,a,e] of [[-1,o.hl,o.kl,o.al,o.el],[1,o.hr,o.kr,o.ar,o.er]]) {
-    const thigh = M.mul(root, at(x*.2,0,0,h));
+    const thigh = M.mul(legs, at(x*.2,0,0,h));
     r.mesh(parts.thigh, thigh); r.mesh(parts.shin, M.mul(thigh, at(0,-.55,0,k)));
     const target = g && (x < 0 ? g.left : g.right);
     if (target) {

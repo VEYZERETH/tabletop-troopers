@@ -1,13 +1,13 @@
 'use strict';
 function makeInput(layer) {
-  const state = {mx:0, mz:0, jump:false, jet:false, crouch:false, slide:false, free:false, fire:false, aimX:0, aimY:0, reload:false, swap:false, melee:false, lookX:0, lookY:0, third:true, view:0, use:false};
+  const state = {mx:0, mz:0, jump:false, jet:false, crouch:false, slide:false, free:false, fire:false, aimX:0, aimY:0, reload:false, swap:false, melee:false, lookX:0, lookY:0, third:true, held:{}, view:0, use:false};
   const active = new Map(), stick = document.getElementById('stick'), knob = stick.firstElementChild;
   const down = e => {
     e.preventDefault();
     if (EDITING) return;
     const el = e.currentTarget, act = el.dataset.act;
     const move = !act && e.clientX < innerWidth*.45 && ![...active.values()].some(t => t.move);
-    el.setPointerCapture(e.pointerId);
+    el.setPointerCapture(e.pointerId); if (act) state.held[act] = true;
     active.set(e.pointerId, {x:e.clientX, y:e.clientY, ox:e.clientX, oy:e.clientY, act, move});
     if (['jump','jet','slide','free','fire','reload','swap','melee','nade','use','scope','aura','roll','s0','s1','s2','s3','s4','s5'].includes(act)) state[act] = true;
     if (act === 'crouch') el.classList.toggle('on', state.crouch = !state.crouch);
@@ -31,7 +31,7 @@ function makeInput(layer) {
   };
   const up = e => {
     const t = active.get(e.pointerId); if (!t) return;
-    active.delete(e.pointerId);
+    active.delete(e.pointerId); if (t.act) state.held[t.act] = false;
     if (['jump','jet','free','fire'].includes(t.act)) state[t.act] = false;
     if (t.act === 'fire') { state.aimX = state.aimY = 0; e.currentTarget.style.translate = ''; }
     if (t.move) { state.mx = state.mz = 0; stick.style.display = 'none'; }

@@ -69,13 +69,14 @@ class Renderer {
       void main(){ gl_Position=m*vec4(p,1.);
       float l=.55+.45*max(dot(n,normalize(vec3(.4,.85,.3))),0.);
       col=c*l; dist=gl_Position.w; }`);
-    add(gl.FRAGMENT_SHADER, `precision mediump float; varying vec3 col; varying float dist; uniform float fs;
+    add(gl.FRAGMENT_SHADER, `precision mediump float; varying vec3 col; varying float dist; uniform float fs; uniform float al;
       void main(){ float f=clamp((dist-fs)/420.,0.,1.);
-      gl_FragColor=vec4(mix(col,vec3(.56,.816,.91),f),1.); }`);
+      gl_FragColor=vec4(mix(col,vec3(.56,.816,.91),f),al); }`);
     gl.linkProgram(prog); gl.useProgram(prog);
     this.attr = ['p','n','c'].map(n => gl.getAttribLocation(prog, n));
     this.uM = gl.getUniformLocation(prog, 'm');
     this.uF = gl.getUniformLocation(prog, 'fs');
+    this.uA = gl.getUniformLocation(prog, 'al');
     gl.enable(gl.DEPTH_TEST);
     gl.clearColor(.56, .816, .91, 1);
   }
@@ -96,8 +97,15 @@ class Renderer {
     this.vp = M.mul(M.perspective(fov, w/h, .3, 900), M.lookAt(eye, target));
     gl.uniform1f(this.uF, fog);
   }
-  mesh(model, place) {
+  glow(model, place, alpha) {
     const gl = this.gl;
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    this.mesh(model, place, alpha);
+    gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+  mesh(model, place, alpha = 1) {
+    const gl = this.gl;
+    gl.uniform1f(this.uA, alpha);
     gl.uniformMatrix4fv(this.uM, false, place ? M.mul(this.vp, place) : this.vp);
     gl.bindBuffer(gl.ARRAY_BUFFER, model.buf);
     this.attr.forEach((a,i) => {

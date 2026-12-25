@@ -24,7 +24,8 @@
     barrel = solidMesh(m => m.cone(0,0,0, .6,1.4, [.8,.2,.15], .6, 8));
     nadeMesh = solidMesh(m => m.box(0,-.15,0, .35,.4,.35, [.2,.35,.15]));
     for (const t in RIDES) rideMesh[t] = solidMesh(m => rideModel(t, m));
-    for (const c in AURA) flame[c] = solidMesh(m => m.cone(0,0,0, .14,.4, AURA[c].rgb, 0, 4));
+    for (const c in AURA) flames[c] = buildFlames(renderer, AURA[c].rgb);
+    hero = buildHero(renderer); tiger = solidMesh(tigerHead);
     spark = solidMesh(m => m.box(0,-.12,0, .24,.24,.24, [1,.85,.2]));
   };
   const note = (point, text) => {
@@ -156,7 +157,7 @@
   $('ammo').onclick = () => $('armory').hidden = !$('armory').hidden;
   $('assist').onchange = e => { SETTINGS.assist = e.target.checked; };
   $('assist').checked = SETTINGS.assist !== false;
-  let shake = 0, stop = 0, landed = 0, bodyYaw = 0, grounded = true, rolling = false;
+  let vel = [0,0], hipYaw = 0, shake = 0, stop = 0, landed = 0, bodyYaw = 0, grounded = true, rolling = false;
   let fighter = newFighter(), colour = 'red', clock = 0, flame = {};
   const push = (g, dist) => {
     const dx = g.x-p.x, dz = g.z-p.z, q = Math.hypot(dx,dz) || 1;
@@ -172,43 +173,72 @@
         damage(g, amount*power(fighter,colour), [g.x,g.y+2,g.z]); push(g, knock); landed++; } }
     return landed;
   };
+  let shot = null, hero, flames = {}, tiger, bleedClock = 0;
+  const forward = () => [-Math.sin(p.yaw), -Math.cos(p.yaw)];
+  const claw = (range, arc, amount, knock) => {
+    const before = targets.filter(g => !g.dead).map(g => [g, g.hp]);
+    const n = area(range, arc, amount, knock);
+    if (fighter.rage) for (const [g,hp] of before) if (g.hp < hp) { g.bleed = Math.min(5, (g.bleed||0)+1); g.bleedT = 4; }
+    return n;
+  };
+  const skill = (n, hold) => {
+    const f = fighter;
+    if (n === 3 && f.feral) { f.feral = false; return; }
+    if (!useSkill(f, n, p)) return;
+    const [fx,fz] = forward();
+    if (n === 0) f.barrage = hold ? 14 : 6;
+    if (n === 1) { f.spin = .5; play('melee'); if (hold) { p.leap = .35; claw(7.5,-1,45,-2); } else claw(5,-1,35,2.5); }
+    if (n === 2) { claw((f.aura ? 18 : 8)*(hold ? 1.4 : 1), .9, hold ? 65 : 45, hold ? 5 : 3); play('shotgun'); f.step = 1; f.anim = .32;
+      booms.push({point:[p.x+fx*4, p.y+1.6, p.z+fz*4], life:.25}); }
+    if (n === 3) { if (hold) f.feral = true; else { p.leap = .45; p.vy = 9; p.grounded = false; } }
+    if (n === 4) f.rage = 10;
+    if (n === 5) { f.big = 1; if (hold) f.charging = true; else f.charge = .8; }
+  };
   const martial = (eye, dir, dt) => {
     const f = fighter; clock += dt;
     if (input.aura) { const was = f.aura; cycleAura(f, p.health); play('reload');
       if (f.aura === 2 && was !== 2) { play('launcher'); area(8, -1, 5, 2); } }
     tickFighter(f, dt, colour, f.aura && input.jet);
-    if (arms.tiger && !ride) {
-      if (input.fire) { const s = strike(f); if (s) { play('melee');
-        if (area(3.6, .4, s.damage, s.step > 2 ? 1.5 : .3)) f.hits++; else f.hits = 0; } }
-      for (let n = 0; n < 6; n++) if (input['s'+n] && useSkill(f, n, p)) {
-        if (n === 0) { f.barrage = 6; }
-        if (n === 1) { area(5, -1, 35, 2.5); play('melee'); }
-        if (n === 2) { area(f.aura ? 18 : 8, .9, 45, 3); play('shotgun');
-          booms.push({point:[p.x-Math.sin(p.yaw)*4, p.y+1.6, p.z-Math.cos(p.yaw)*4], life:.25}); }
-        if (n === 3) { p.leap = .45; p.vy = 9; p.grounded = false; }
-        if (n === 4) f.rage = 10;
-        if (n === 5) f.charge = .8;
-      }
+    if (!arms.tiger || ride) { f.feral = f.charging = false; f.charge = 0; }
+    else {
+      if (input.fire && !f.feral && !f.charge && !f.charging) { const s = strike(f); if (s) { play('melee');
+        if (claw(s.step > 2 ? 4.2 : 3.6, .4, s.damage, s.step > 2 ? 1.5 : .3)) f.hits++; else f.hits = 0; } }
+      for (let n = 0; n < 6; n++) { const kind = pressType(f, n, input.held['s'+n], dt); if (kind) skill(n, kind === 'hold'); }
     }
-    if (f.barrage && !f.cool) { f.barrage--; f.cool = .09; f.swing = .15; area(3.8, .4, 9, .2); play('melee'); }
-    if (f.charge && !(f.charge = Math.max(0, f.charge-dt))) {
-      const from = [p.x, p.y+1.9, p.z], d = [-Math.sin(p.yaw)*Math.cos(p.pitch), Math.sin(p.pitch), -Math.cos(p.yaw)*Math.cos(p.pitch)];
-      explode(castRay(from, d, 70, world.solids, targets).point);
+    if (f.feral) { p.stamina = Math.max(0, p.stamina-22*dt); if (!p.stamina) f.feral = false; }
+    if (f.barrage && !f.cool) { f.barrage--; f.cool = .09; f.step = f.barrage % 2; f.anim = .14; claw(3.8, .4, 9, .2); play('melee'); }
+    let release = false;
+    if (f.charging) { f.big = Math.min(3, f.big+dt); if (!input.held.s5) { f.charging = false; release = true; } }
+    if (f.charge && !(f.charge = Math.max(0, f.charge-dt))) release = true;
+    if (release) { const d = [-Math.sin(p.yaw)*Math.cos(p.pitch), Math.sin(p.pitch), -Math.cos(p.yaw)*Math.cos(p.pitch)];
+      shot = {pos:[p.x+d[0]*1.6, p.y+1.3, p.z+d[2]*1.6], d, big:f.big, life:2}; play('launcher'); }
+    if (shot) {
+      const step = 34*dt, hitAt = castRay(shot.pos, shot.d, step+shot.big*.6, world.solids, targets);
+      shot.pos = shot.pos.map((v,k) => v+shot.d[k]*step);
+      if ((shot.life -= dt) <= 0 || hitAt.t < step+shot.big*.6) {
+        for (const g of targets) if (!g.dead && Math.hypot(g.x-shot.pos[0], g.z-shot.pos[2]) < 4*shot.big) damage(g, 45*shot.big, [g.x,g.y+2,g.z]);
+        explode(shot.pos); shot = null; }
     }
+    if ((bleedClock += dt) > .5) { bleedClock = 0;
+      for (const g of targets) if (g.bleed && !g.dead) { damage(g, 2*g.bleed, [g.x,g.y+1.5,g.z]); if ((g.bleedT -= .5) <= 0) g.bleed = 0; } }
     for (let n = 0; n < 6; n++) input['s'+n] = false;
     input.aura = false;
     for (let n = 0; n < 6; n++) { const b = document.querySelector('[data-act=s'+n+']');
       b.hidden = !arms.tiger || !!ride; b.textContent = f.cds[n] ? Math.ceil(f.cds[n]) : SKILLS[n][0]; }
     $('au').style.width = f.energy+'%';
   };
+  const sized = (x,y,z,w,h,yaw=0) => M.mul(at(x,y,z,0,yaw), [w,0,0,0, 0,h,0,0, 0,0,w,0, 0,0,0,1]);
   const drawAura = () => {
     const f = fighter;
-    if (!f.aura && !f.rage && !f.charge) return;
-    for (let i = 0; i < (f.aura === 2 ? 26 : 14); i++) {
-      const t = (clock*1.8 + i*.37) % 1, a = i*2.4 + clock, r = .75 + (f.aura === 2 ? .5 : 0)*t, k = (1-t)*(f.aura === 2 ? 1.6 : 1);
-      renderer.mesh(flame[colour], M.mul(at(p.x+Math.cos(a)*r, p.y+t*2.8, p.z+Math.sin(a)*r), [k,0,0,0, 0,k*1.6,0,0, 0,0,k,0, 0,0,0,1]));
-    }
-    if (f.charge) { const k = 4*(.9-f.charge); renderer.mesh(flame.white, M.mul(at(p.x-Math.sin(p.yaw)*1.4, p.y+2, p.z-Math.cos(p.yaw)*1.4), [k,0,0,0, 0,k,0,0, 0,0,k,0, 0,0,0,1])); }
+    if (shot) { const k = shot.big*(1+(2-shot.life));
+      renderer.mesh(tiger, sized(...shot.pos, k, k, Math.atan2(-shot.d[0], -shot.d[2])));
+      renderer.glow(flames.white[0], sized(shot.pos[0], shot.pos[1]-k, shot.pos[2], k, k*.6, clock*9), .35); }
+    if (f.charge || f.charging) { const [fx,fz] = forward(), k = .25+f.big*.25;
+      renderer.glow(flames.white[1], sized(p.x+fx*1.5, p.y+1.3-k, p.z+fz*1.5, k, k*.6, clock*12), .8); }
+    if ((!f.aura && !f.rage) || input.view === 2 || ride) return;
+    const big = f.aura === 2 ? 1.45 : 1, c = flames[f.aura ? colour : 'red'];
+    for (let i = 0; i < 2; i++) { const flick = 1+Math.sin(clock*(17+i*6))*.1;
+      renderer.glow(c[i], sized(p.x, p.y, p.z, big*(1-i*.16), big*flick, clock*(i ? -2.6 : 1.7)), i ? .34 : .24); }
   };
   $('colour').onchange = e => colour = e.target.value;
   const survival = () => match && match.mode === 'survival';
@@ -318,6 +348,7 @@
     if (p.health <= 0 && match && match.mode === 'free') Object.assign(p, newPlayer());
     input.slide = false;
     const speed = dt ? Math.hypot(p.x-ox, p.z-oz)/dt : 0;
+    vel = dt ? [(p.x-ox)/dt, (p.z-oz)/dt] : [0,0];
     phase += Math.hypot(p.x-ox, p.z-oz)*1.5;
     const want = targetPose(p, phase, Math.min(1, speed/6));
     pose = pose || want;
@@ -357,30 +388,37 @@
     renderer.mesh(land);
     let gunAt = null;
     if (input.third && !near && ride && ride.type === 'bike')
-      drawPerson(renderer, parts, {...p, y:p.y+.15, grounded:false}, {...pose, hl:1.4, kl:-1.3, hr:1.4, kr:-1.3, al:1.2, ar:1.2, el:.4, er:.4, lean:-.3}, 0, 0);
+      drawPerson(renderer, hero, {...p, y:p.y+.15, grounded:false}, {...pose, hl:1.4, kl:-1.3, hr:1.4, kr:-1.3, al:1.2, ar:1.2, el:.4, er:.4, lean:-.3}, 0, 0);
     else if (input.third && !near && !ride) {
       const o = {...pose}, W = arms.knife ? BLADES[arms.blade] : GUNS[arms.i];
       bodyYaw += Math.atan2(Math.sin(p.yaw-bodyYaw), Math.cos(p.yaw-bodyYaw))*(1-Math.exp(-16*dt));
       o.lean += Math.sin(clock*2.2)*.025;                                   // breathing
       const k = landed/.25; o.hl += .7*k; o.hr += .7*k; o.kl -= 1.4*k; o.kr -= 1.4*k;   // landing
       let hold = {w:W, pitch, swing: arms.swing*W.rate, reload: arms.reload ? 1-arms.reload/W.reload : 0};
-      if (arms.tiger) { const t = fighter.swing*3.5, l = fighter.combo % 2;
-        hold = {fist:true, left:[-.25,.55+(l?t*.3:0),-.55-(l?t:0)], right:[.25,.55+(l?0:t*.3),-.55-(l?0:t)]};
-        o.lean -= .2 + fighter.swing*.8; }
+      // legs follow the way you move while the chest keeps aiming
+      let way = Math.atan2(-vel[0], -vel[1]) - bodyYaw; way = Math.atan2(Math.sin(way), Math.cos(way));
+      const moving = Math.hypot(...vel) > 1.5 && p.grounded;
+      if (Math.abs(way) > 2) way -= Math.sign(way)*Math.PI;
+      hipYaw += ((moving ? Math.max(-1, Math.min(1, way)) : 0) - hipYaw)*(1-Math.exp(-10*dt));
+      o.hipYaw = hipYaw; o.bob = moving ? Math.abs(Math.cos(phase))*.09 : 0; o.twist = moving ? Math.sin(phase)*.16 : 0;
+      if (arms.tiger) hold = tigerPose(fighter, o, clock);
       if (p.roll > 0 || p.slide > 0 && arms.tiger) hold = null;
       if (p.roll > 0) Object.assign(o, {hl:1.6, kl:-2.1, hr:1.6, kr:-2.1, al:1.2, ar:1.2, el:1.8, er:1.8});
-      gunAt = drawPerson(renderer, parts, {...p, yaw:bodyYaw}, o, Math.max(-1.4, Math.min(1.4, turn)), pitch*.6, hold).gun;
+      gunAt = drawPerson(renderer, hero, {...p, yaw:bodyYaw + (fighter.spin ? fighter.spin*Math.PI*4 : 0)}, o, Math.max(-1.4, Math.min(1.4, turn)), pitch*.6, hold).gun;
+      const flow = Math.min(1.2, Math.hypot(...vel)/10) + Math.sin(clock*4)*.08;
+      for (const x of [-.24,.24]) renderer.mesh(hero.sash, M.mul(at(p.x, gunAt === undefined ? p.y+1 : p.y+1.05, p.z, 0, bodyYaw), at(x,0,.3,flow)));
     }
-    drawBlasts(dt); drawFoes(); drawAura();
+    drawBlasts(dt); drawFoes();
     for (const o of rides) if (input.third || o !== ride) renderer.mesh(rideMesh[o.type], at(o.x,o.y,o.z,o.pitch,o.yaw));
     const useButton = document.querySelector('[data-act=use]');
     useButton.hidden = !ride && !nearRide(); useButton.textContent = ride ? 'Exit' : 'Drive';
     if (!ride) scene(eye, yaw, pitch, gunAt, dt);
+    drawAura();
     input.third = wasThird;
     $('hp').style.width = p.health+'%'; $('st').style.width = p.stamina+'%'; $('fu').style.width = p.fuel+'%';
     frames++;
     if (now-since > 500) {
-      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.14.0' + (ride ? ', vehicle ' + Math.ceil(ride.hp) + '%' : '') + ', grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
+      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.15.0' + (ride ? ', vehicle ' + Math.ceil(ride.hp) + '%' : '') + ', grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
       frames = 0; since = now;
     }
     requestAnimationFrame(loop);
