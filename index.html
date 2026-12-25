@@ -41,6 +41,7 @@ p{margin:4px 0;font-size:.85rem}
 [data-act=s0]{left:calc(50% + -171px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}[data-act=s1]{left:calc(50% + -113px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}[data-act=s2]{left:calc(50% + -55px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}[data-act=s3]{left:calc(50% + 3px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}[data-act=s4]{left:calc(50% + 61px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}[data-act=s5]{left:calc(50% + 119px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}
 [data-act][hidden]{display:none}
 [data-act=aura]{left:100px;bottom:314px;background:#7a3fb0cc}@media (orientation:landscape){[data-act=aura]{left:268px;bottom:36px}}
+[data-act=roll]{left:16px;bottom:146px}@media (orientation:landscape){[data-act=roll]{left:268px;bottom:204px}}
 #stick{display:none;position:fixed;width:110px;height:110px;margin:-55px;border-radius:50%;background:#fff4;pointer-events:none}
 #stick i{position:absolute;left:30px;top:30px;width:50px;height:50px;border-radius:50%;background:#fffc}
 #dot{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px;pointer-events:none;z-index:2;color:#fff;background:none!important}
@@ -68,7 +69,7 @@ p{margin:4px 0;font-size:.85rem}
 <button data-act="free">Look</button>
 <button data-act="fire">Fire</button><button data-act="reload">Reload</button>
 <button data-act="melee">Melee</button><button data-act="swap">Switch</button>
-<button data-act="nade">Grenade</button><button data-act="use" hidden>Drive</button><button data-act="scope">Scope</button><button data-act="aura">Aura</button><button data-act="s0" hidden></button><button data-act="s1" hidden></button><button data-act="s2" hidden></button><button data-act="s3" hidden></button><button data-act="s4" hidden></button><button data-act="s5" hidden></button><button id="map">Map</button><canvas id="mapview" hidden></canvas>
+<button data-act="nade">Grenade</button><button data-act="use" hidden>Drive</button><button data-act="scope">Scope</button><button data-act="roll">Roll</button><button data-act="aura">Aura</button><button data-act="s0" hidden></button><button data-act="s1" hidden></button><button data-act="s2" hidden></button><button data-act="s3" hidden></button><button data-act="s4" hidden></button><button data-act="s5" hidden></button><button id="map">Map</button><canvas id="mapview" hidden></canvas>
 <button id="gear">Settings</button>
 <div id="panel" hidden><p>Drag any button to move it. Tap one, then change its size.</p>
 <label>Button size<input id="size" type="range" min="48" max="130"></label>
