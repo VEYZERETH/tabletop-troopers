@@ -10,16 +10,11 @@
   let dummy, spark, flash = 0, mark = 0, impact;
   const solidMesh = f => { const m = new Mesh(); f(m); return renderer.upload(m); };
   const buildArms = () => {
-    const len = {pistol:.5, smg:.8, rifle:1.3, shotgun:1.1, sniper:1.8, launcher:1.5};
     for (const w of WEAPONS) gunMesh[w.name] = solidMesh(m => {
-      if (w.type === 'melee') { m.box(0,0,0, .1,.1,.35, [.4,.25,.15]);
-        if (w.name === 'Frying Pan') m.cone(0,0,-.6, .35,.1, [.2,.2,.22], .35, 9);
-        else m.box(0,0,-.8, .05,.16,1.3, [.95,.8,.3]);
-        return; }
-      const l = len[w.type], t = w.type === 'launcher' ? .28 : .13;
-      m.box(0,0,-l/2+.2, t,t+.05,l, [.16,.17,.2]); m.box(0,-.2,.1, .1,.22,.14, [.45,.3,.18]);
-      if (w.type !== 'pistol') m.box(0,-.25,-.25, .09,.28,.16, [.9,.55,.2]);
-      if (w.type === 'sniper') m.box(0,.18,-.2, .1,.1,.45, [.3,.5,.7]);
+      if (w.type !== 'melee') return gunModel(m, w);
+      m.box(0,0,0, .1,.1,.35, [.4,.25,.15]);
+      if (w.name === 'Frying Pan') m.cone(0,0,-.6, .35,.1, [.2,.2,.22], .35, 9);
+      else m.box(0,0,-.8, .05,.16,1.3, [.95,.8,.3]);
     });
     dummy = solidMesh(m => { m.box(0,0,0, .3,.9,.3, [.45,.3,.18]); m.box(0,.9,0, 1,.95,.4, [.9,.25,.2]);
       m.box(0,1.15,.22, .45,.45,.05, [1,1,1]); m.box(0,1.15,-.22, .45,.45,.05, [1,1,1]); m.box(0,1.85,0, .55,.55,.55, [.95,.8,.4]); });
@@ -46,6 +41,8 @@
     for (const [g,dmg] of r.hits) damage(g, dmg, [g.x, g.y+2, g.z]);
     if (survival()) p.health = Math.max(0, p.health-r.self);
     booms.push({point:from, life:.35}); play('launcher');
+    for (const o of [...rides]) { const q = Math.hypot(o.x-from[0], o.y+1-from[1], o.z-from[2]);
+      if (q < 7 && !(o === ride && o.type === 'tank' && o.cool > 1.8)) hitRide(o, 90*(1-q/10), true); }
   };
   const updateBlasts = dt => {
     if (input.nade && stock) { stock--; const d = [-Math.sin(p.yaw)*Math.cos(p.pitch), Math.sin(p.pitch), -Math.cos(p.yaw)*Math.cos(p.pitch)];
@@ -74,13 +71,14 @@
     const skip = Math.hypot(...M.sub(head, eye));   // ignore things behind the player
     const start = eye.map((v,k) => v+dir[k]*skip);
     const aim = castRay(start, dir, w.range, world.solids, targets).point;
-    const base = M.norm(M.sub(aim, head)), spread = w.spread*(p.crouched ? .5 : 1);
+    const base = M.norm(M.sub(aim, head)), spread = w.spread*(p.crouched ? .5 : 1)*(scoped ? .35 : 1);
     for (let n = 0; n < (w.type === 'shotgun' ? 8 : 1); n++) {
       const d = M.norm(base.map(v => v + (Math.random()-.5)*2*spread));
       const hit = castRay(head, d, w.range, world.solids, targets);
       impact = {point: hit.point, life: .12};
       for (const o of props) if (rayBox(head, d, {x:o.p[0], y:o.p[1], z:o.p[2], w:1.2, d:1.2, h:1.4}) < Math.hypot(...M.sub(hit.point, head))) {
         if (o.barrel) o.fuse = o.fuse || .05; else { o.v = [d[0]*8, 5, d[2]*8]; o.asleep = false; } }
+      if (w.type !== 'launcher') for (const o of [...rides]) if (rayBox(head, d, {x:o.x, y:o.y, z:o.z, w:2.4, d:2.4, h:2}) <= Math.hypot(...M.sub(hit.point, head))) hitRide(o, w.damage, false);
       if (w.type === 'launcher') explode(hit.point);
       else if (hit.target) damage(hit.target, w.damage, hit.point);
     }
@@ -128,6 +126,35 @@
     if (ride) { const side = ride.r || RIDES[ride.type].r+1; p.x = ride.x+Math.cos(ride.yaw)*side; p.z = ride.z-Math.sin(ride.yaw)*side; p.y = ride.y; ride.v = 0; ride = null; }
     else if ((ride = nearRide())) p.yaw = ride.yaw;
   };
+  let scoped = false, lock = null;
+  // aim assist: locks on to a target near the crosshair and eases back to it
+  const assist = (dt, lift) => {
+    if (SETTINGS.assist === false || ride || arms.knife || input.view === 1) return lock = null;
+    const from = [p.x, p.y+(p.crouched ? 1.3 : 2.1)+lift, p.z];
+    const off = g => { const dx = g.x-from[0], dy = g.y+1.4-from[1], dz = g.z-from[2], flat = Math.hypot(dx,dz);
+      const yaw = Math.atan2(-dx,-dz)-p.yaw;
+      const o = {g, yaw:Math.atan2(Math.sin(yaw), Math.cos(yaw)), pitch:Math.atan2(dy,flat)-p.pitch, far:Math.hypot(flat,dy)};
+      o.angle = Math.hypot(o.yaw, o.pitch); return o; };
+    const seen = o => !o.g.dead && o.far < GUNS[arms.i].range &&
+      castRay(from, M.norm([o.g.x-from[0], o.g.y+1.4-from[1], o.g.z-from[2]]), o.far, world.solids, []).t >= o.far-.7;
+    let best = lock && targets.includes(lock) ? off(lock) : null;
+    if (!best || best.angle > .25 || !seen(best)) best = targets.map(off).filter(o => o.angle < (scoped ? .06 : .12) && seen(o)).sort((a,b) => a.angle-b.angle)[0];
+    lock = best ? best.g : null;
+    if (best) { const k = 1-Math.exp(-5*dt); p.yaw += best.yaw*k; p.pitch += best.pitch*k; }
+  };
+  const hitRide = (o, amount, explosive) => {
+    if (!damageRide(o, amount, explosive)) return;
+    rides.splice(rides.indexOf(o), 1);
+    if (ride === o) { ride = null; p.health = Math.max(0, p.health-40); }
+    explode([o.x, o.y+1, o.z]);
+    setTimeout(() => rides.push(makeRides(world.solids).find(n => n.type === o.type)), 30000);
+  };
+  const pickGun = i => { arms.i = i; arms.knife = false; arms.reload = 0; $('armory').hidden = true; play('reload'); };
+  GUNS.forEach((g,i) => { const b = document.createElement('button'); b.textContent = g.name + ' · ' + g.type;
+    b.onclick = () => pickGun(i); $('armory').appendChild(b); });
+  $('ammo').onclick = () => $('armory').hidden = !$('armory').hidden;
+  $('assist').onchange = e => { SETTINGS.assist = e.target.checked; };
+  $('assist').checked = SETTINGS.assist !== false;
   const survival = () => match && match.mode === 'survival';
   window.startMatch = (mode, level, minutes) => {
     match = newMatch(mode, level, minutes); near = near || makeGrid(world.solids);
@@ -147,12 +174,14 @@
       }
       const d = tickEnemy(e, p, match.level, dt, world.solids, near);
       if (e.shot > .07) play('rifle');
-      if (d) { p.health = Math.max(0, p.health-d); document.body.classList.add('ouch');
+      if (d && ride) hitRide(ride, e.rocket ? 30 : d, e.rocket);
+      else if (d) { p.health = Math.max(0, p.health-d); document.body.classList.add('ouch');
         setTimeout(() => document.body.classList.remove('ouch'), 150); if (navigator.vibrate) navigator.vibrate(40); }
       if (e.stuck > 4) targets[i] = spawnEnemy(match.level, p, near);
     }
     if (targets.length < Math.min(10, 3 + (match.kills/4|0)) && (match.wait += dt) > 2) {
-      match.wait = 0; targets.push(spawnEnemy(match.level, p, near));
+      match.wait = 0; const fresh = spawnEnemy(match.level, p, near);
+      fresh.rocket = match.level !== 'easy' && Math.random() < .25; targets.push(fresh);
     }
     for (let i = pickups.length-1; i >= 0; i--) {
       const k = pickups[i];
@@ -170,7 +199,7 @@
       const o = targetPose(e, e.phase, 1); o.ar = 1.5; o.er = .1; o.al = 1.25; o.el = .5;
       const hip = drawPerson(renderer, foeParts, e, o, 0, 0);
       const gun = M.mul(at(e.x,hip+.6,e.z,0,e.yaw), at(.5,0,-.95));
-      renderer.mesh(gunMesh['Ranger Rifle'], gun);
+      renderer.mesh(gunMesh[e.rocket ? 'RPG-7' : 'AK-47'], gun);
       if (e.shot > 0) renderer.mesh(spark, M.mul(gun, at(0,0,-1.2)));
     }
   };
@@ -192,6 +221,7 @@
     if (input.view === 1) {   // 360 view: drag to circle your character
       orbit -= input.lookX*.008; tilted = Math.max(-1, Math.min(.4, tilted-input.lookY*.005)); input.lookX = input.lookY = 0;
     } else { orbit = Math.PI; tilted = 0; }
+    if (scoped) { const z = GUNS[arms.i].zoom; input.lookX /= z; input.lookY /= z; }
     const limit = v => Math.max(-1.3, Math.min(1.3, v));
     if (input.free) {   // turn the head only
       turn = Math.max(-3.1, Math.min(3.1, turn - input.lookX*.006));
@@ -205,6 +235,11 @@
     const ox = p.x, oz = p.z;
     p.mult = (arms.knife ? BLADES[arms.blade] : GUNS[arms.i]).speed; if (input.use && !paused) useRide();
     input.use = false;
+    if (input.scope) scoped = !scoped;
+    input.scope = false;
+    if (ride || arms.knife || !match || match.over) scoped = false;
+    const wasThird = input.third; if (scoped) input.third = false;
+    if (dt) assist(dt, input.third ? 1.2 : 0);
     if (ride) {
       drive(ride, input, dt, world.solids);
       p.x = ride.x; p.y = ride.y; p.z = ride.z; p.yaw = ride.yaw; p.vy = 0; p.grounded = true; p.running = p.flying = false;
@@ -248,7 +283,9 @@
     if (match && !match.over && !paused) updateBlasts(dt);
     if (survival() && !match.over) enemies(dt);
     if (match && !match.over) { tickMatch(match, dt, p.health); if (match.over) showResults(match); }
-    renderer.begin(eye, at_, 130);
+    const zoom = scoped ? GUNS[arms.i].zoom : 1;
+    renderer.begin(eye, at_, 130*zoom, zoom);
+    $('scope').hidden = zoom < 2.5; $('dot').classList.toggle('lock', !!lock);
     renderer.mesh(land);
     let hipY = p.y + 1.1;
     if (input.third) {
@@ -262,10 +299,11 @@
     const useButton = document.querySelector('[data-act=use]');
     useButton.hidden = !ride && !nearRide(); useButton.textContent = ride ? 'Exit' : 'Drive';
     if (!ride) scene(eye, yaw, pitch, hipY, dt);
+    input.third = wasThird;
     $('hp').style.width = p.health+'%'; $('st').style.width = p.stamina+'%'; $('fu').style.width = p.fuel+'%';
     frames++;
     if (now-since > 500) {
-      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.11.0, grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
+      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.12.0' + (ride ? ', vehicle ' + Math.ceil(ride.hp) + '%' : '') + ', grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
       frames = 0; since = now;
     }
     requestAnimationFrame(loop);

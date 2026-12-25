@@ -10,23 +10,34 @@ function solidAt(x,y,z,r,solids) {
 function makeRides(solids) {
   return RIDE_SPOTS.map(([type,x,z]) => {
     for (let n = 0; n < 60 && solidAt(x,0,z,RIDES[type].r,solids); n++) x += n%2 ? n : -n;
-    return {type, x, z, y: type === 'boat' ? -.6 : 0, yaw:0, v:0, pitch:0, cool:0};
+    return {type, x, z, y: type === 'boat' ? -.6 : 0, yaw:0, v:0, pitch:0, cool:0, hp:100};
   });
 }
 // i = {mx: steer, mz: throttle, jump: climb, jet: dive}
 function drive(o, i, dt, solids) {
   const t = RIDES[o.type], air = o.type === 'plane' && o.y > .1;
   const want = air ? Math.max(24, o.v + i.mz*20*dt) : i.mz*t.top*(i.mz < 0 ? .4 : 1);
-  o.v += Math.max(-22*dt, Math.min(16*dt, Math.min(want, t.top)-o.v));
-  o.yaw -= i.mx*t.turn*dt*(o.type === 'tank' ? 1 : Math.max(-1, Math.min(1, o.v/8)));
+  if (air) o.v = Math.min(t.top, o.v+16*dt);   // cruises by itself in the air
+  else o.v += Math.max(-22*dt, Math.min(16*dt, want-o.v));
+  o.yaw -= i.mx*t.turn*dt*(o.type === 'tank' || air ? 1 : Math.max(-1, Math.min(1, o.v/8)));
   const x = o.x - Math.sin(o.yaw)*o.v*dt, z = o.z - Math.cos(o.yaw)*o.v*dt;
   const blocked = Math.abs(x) > 320 || Math.abs(z) > 320 || solidAt(x,o.y,z,t.r,solids) ||
     (!air && (o.type === 'boat' ? onLand(x,z) : !onLand(x,z)));
   if (blocked) o.v *= -.3; else { o.x = x; o.z = z; }
   if (o.type !== 'plane') return;
-  const climb = i.jump && o.v > 24 ? 12 : i.jet ? -10 : o.v < 24 ? -10 : 0;
+  // takes off alone at speed; then stick up climbs and stick down descends
+  let climb = 0;
+  if (o.v > 28) climb = i.jet ? -10 : i.jump ? 12 : o.y < 16 && i.mz >= -.3 ? 9 : i.mz*12;
+  else if (air) climb = -10;
   o.y = Math.max(onLand(o.x,o.z) ? 0 : -.6, Math.min(70, o.y + climb*dt));
   o.pitch = o.y > .1 ? climb*.025 : 0;
+}
+// bullets barely scratch; explosives do the real damage
+const ARMOUR = {car:{bullet:.12,blast:.6}, bike:{bullet:.2,blast:1}, boat:{bullet:.08,blast:.55},
+  plane:{bullet:.15,blast:.9}, tank:{bullet:0,blast:.3}};
+function damageRide(o, amount, explosive) {
+  o.hp = Math.max(0, o.hp - amount*ARMOUR[o.type][explosive ? 'blast' : 'bullet']);
+  return o.hp <= 0;
 }
 // wheel or track roller lying sideways
 function wheel(m, x,y,z, r, w, col=[.08,.08,.09]) {

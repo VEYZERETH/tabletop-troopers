@@ -85,14 +85,14 @@ class Renderer {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.data), gl.STATIC_DRAW);
     return {buf, count: mesh.data.length / 9};
   }
-  begin(eye, target, fog) {
+  begin(eye, target, fog, zoom = 1) {
     const gl = this.gl, c = this.canvas;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.round(c.clientWidth*dpr), h = Math.round(c.clientHeight*dpr);
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const fov = w < h ? 1.15 : .95;
+    const fov = 2*Math.atan(Math.tan((w < h ? 1.15 : .95)/2)/zoom);
     this.vp = M.mul(M.perspective(fov, w/h, .3, 900), M.lookAt(eye, target));
     gl.uniform1f(this.uF, fog);
   }

@@ -13,5 +13,5 @@ function noise(freq, len, vol) {
   src.connect(f); f.connect(g); g.connect(audio.destination); src.start();
 }
 const SOUNDS = {pistol:[2500,.12,.4], smg:[3200,.07,.3], rifle:[1800,.14,.45], shotgun:[900,.3,.7],
-  sniper:[1400,.5,.7], launcher:[400,.6,.8], melee:[5000,.12,.15], hit:[6000,.05,.3], reload:[4000,.08,.2]};
+  lmg:[1500,.11,.5], sniper:[1400,.5,.7], launcher:[400,.6,.8], melee:[5000,.12,.15], hit:[6000,.05,.3], reload:[4000,.08,.2]};
 const play = k => noise(...SOUNDS[k]);
