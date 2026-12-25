@@ -32,8 +32,13 @@ const WEAPONS = [
   ['RPG-7','launcher',90,.6,1,2.8,120,.012,.03,.82,2,[1,1,0,8,1,'o','w']],
   ['Bazooka','launcher',110,.45,1,3.4,130,.01,.035,.78,2,[1.2,1.5,0,9,0,'o','k']],
   ['Grenade Launcher','launcher',70,1.5,6,3.5,70,.02,.015,.85,1.5,[.4,.8,2,5,1,'k','k']],
-  ['Ruler Sword','melee',45,2,0,0,3.4,0,0,1.15,1],
-  ['Frying Pan','melee',65,1.2,0,0,3,0,0,1.08,1]
+  // melee: the last value is the stance
+  ["Veyzereth's Fang",'melee',90,1.2,0,0,4.3,0,0,1.08,1,'great'],
+  ['Katana','melee',55,1.8,0,0,3.6,0,0,1.15,1,'low'],
+  ['Short Sword','melee',35,2.8,0,0,2.8,0,0,1.18,1,'low'],
+  ['Twin Katanas','melee',42,3,0,0,3.4,0,0,1.15,1,'dual'],
+  ['Great Sword','melee',100,.8,0,0,4.4,0,0,.95,1,'great'],
+  ['Frying Pan','melee',65,1.2,0,0,3,0,0,1.08,1,'one']
 ].map(r => Object.fromEntries('name type damage rate mag reload range spread recoil speed zoom look'.split(' ').map((k,i)=>[k,r[i]])));
 
 // Enemy levels. aim = error (bigger misses more), react = seconds, rate = shots per second.

@@ -60,16 +60,26 @@ function reach(s, t, side) {
   const pole = [side*.7,-1,.3], along = M.dot(pole,n), q = M.norm(M.sub(pole, n.map(v => v*along)));
   return {elbow: s.map((v,k) => v+(n[k]*cos+q[k]*sin)*a), hand: s.map((v,k) => v+n[k]*len)};
 }
+// sword stances. u runs from 0 to 1 during a cut
+function stance(h, kind) {
+  const cut = h.swing > 0, u = cut ? 1-Math.min(1,h.swing) : 0, arc = Math.sin(u*Math.PI);
+  const place = (x,y,z,rx,ry=0) => M.mul(at(x,y,z), at(0,0,0,rx,ry));
+  let gun, gun2 = null, second = [0,0,.2];
+  if (kind === 'great') gun = cut ? place(.2-u*.2, .8-u*.25, -.45-arc*.4, .15, -1.4+u*3) : place(.22,.7,-.42, .22,1.35);
+  else if (kind === 'low') gun = cut ? place(.05, 1.15-u*.95, -.5-arc*.35, 2.2-u*3) : place(.04,.22,-.62, .85);
+  else if (kind === 'dual') {
+    gun = cut ? place(.35, 1.15-u*.8, -.35-arc*.5, 2-u*2.8) : place(.36,1.14,-.2, .55,1);
+    gun2 = cut ? place(-.3, .4+arc*.4, -.65-arc*.3, 1.4-u*2) : place(-.24,.36,-.62, 1.45);
+    second = null;
+  } else { gun = cut ? place(.4, 1.1-u*.8, -.5-arc*.4, 2-u*2.8) : place(.46,.2,-.45, .5); second = null; }
+  return {gun, gun2, right: move(gun,[0,0,.03]), left: gun2 ? move(gun2,[0,0,.03]) : second && move(gun,second)};
+}
 // where the weapon and both hands sit, in chest space
 function grip(h, lean) {
   const w = h.w, long = !['pistol','melee'].includes(w.type);
   let at_ = long ? [.16,.55,-.32] : [.08,.74,-1.08], tip = h.pitch - lean, right = [0,-.15,.1], left = [-.05,-.2,.08];
-  if (w.type === 'melee') {
-    const s = h.swing, two = w.name === 'Ruler Sword';   // raise, then cut down through
-    at_ = two ? [.04,.28,-.7] : [.42,.3,-.72]; tip = .95; right = [0,0,.02]; left = two ? [0,0,.2] : null;
-    if (s > 0) { const u = 1-Math.min(1,s); tip = 2.3-u*3.2; at_ = [at_[0], 1.15-u*1, -.45-Math.sin(u*Math.PI)*.45]; }
-  }
-  else if (long) left = w.type === 'launcher' ? [0,-.12,-.55] : [0,-.05,Math.max(-.6, .2-w.look[1]-.15)];
+  if (w.type === 'melee') return stance(h, w.look);
+  if (long) left = w.type === 'launcher' ? [0,-.12,-.55] : [0,-.05,Math.max(-.6, .2-w.look[1]-.15)];
   const busy = Math.sin(Math.PI*h.reload);          // reload: left hand fetches a magazine
   tip -= busy*.35;
   const P = [0,.72,0];
@@ -100,5 +110,5 @@ function drawPerson(r, parts, p, o, headTurn, headTilt, hold) {
       r.mesh(parts.arm, arm); r.mesh(parts.fore, M.mul(arm, at(0,-.55,0,e)));
     }
   }
-  return {hip: p.y+hip, gun: g && g.gun && M.mul(chest, g.gun)};
+  return {hip: p.y+hip, chest, gun: g && g.gun && M.mul(chest, g.gun), gun2: g && g.gun2 && M.mul(chest, g.gun2)};
 }

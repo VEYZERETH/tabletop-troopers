@@ -1,33 +1,83 @@
 'use strict';
-// Your character: white spiky hair, one violet eye, serpent coils, black wide trousers.
+// Veyzereth: smooth mannequin body, painted tattoos, white hair and eyes. Only the player uses this.
+const SKIN=[.76,.64,.6], INK=[.13,.1,.15], CLOTH=[.07,.06,.09], HAIR=[.94,.94,.97];
+const push3 = (m, list, col) => { for (const [p,n] of list) m.data.push(...p, ...n, ...col); };
+// rounded shape through rings [height, radius]; paint(t, angle) gives the colour
+function tube(m, rings, depth, paint, sides=18) {
+  for (let r = 0; r < rings.length-1; r++) for (let k = 0; k < 5; k++) for (let i = 0; i < sides; i++) {
+    const v = (j,u) => { const [y0,a] = rings[r], [y1,b] = rings[r+1], f = u/5, q = j/sides*Math.PI*2, R = a+(b-a)*f;
+      return [[Math.cos(q)*R, y0+(y1-y0)*f, Math.sin(q)*R*depth], M.norm([Math.cos(q), 0, Math.sin(q)/depth])]; };
+    const a=v(i,k), b=v(i+1,k), c=v(i+1,k+1), d=v(i,k+1);
+    push3(m, [a,b,c,a,c,d], paint(a[0][1], (i+.5)/sides*Math.PI*2, a[0][0]));
+  }
+}
+function ball(m, x,y,z, rx,ry,rz, col, from=-1) {
+  for (let j = 0; j < 8; j++) for (let i = 0; i < 14; i++) {
+    const v = (u,w) => { const a = u/14*Math.PI*2, b = -Math.PI/2+w/8*Math.PI;
+      const n = [Math.cos(b)*Math.cos(a), Math.sin(b), Math.cos(b)*Math.sin(a)];
+      return [[x+n[0]*rx, y+n[1]*ry, z+n[2]*rz], n]; };
+    if (Math.sin(-Math.PI/2+(j+.5)/8*Math.PI) < from) continue;
+    const a=v(i,j), b=v(i+1,j), c=v(i+1,j+1), d=v(i,j+1);
+    push3(m, [a,b,c,a,c,d], col);
+  }
+}
+// tribal flame streaks, flat on the skin
+const tattoo = (y,a) => Math.sin(a*3+y*17) + .7*Math.sin(y*29-a*5) > 1.05 ? INK : SKIN;
 function buildHero(renderer) {
-  const skin=[.72,.62,.6], shade=[.56,.47,.47], cloth=[.07,.06,.09], snake=[.12,.11,.14], scale=[.26,.24,.3], hair=[.93,.93,.96];
   const make = f => { const m = new Mesh(); f(m); return renderer.upload(m); };
-  const flat = (m, from, k) => { for (let i = from+2; i < m.data.length; i += 9) m.data[i] *= k; };
-  const coil = (m, y0, y1, r0, r1, turns, rz=1) => { const n = turns*18;
-    for (let i = 0; i < n; i++) { const t = i/n, a = t*turns*Math.PI*2, r = r0+(r1-r0)*t;
-      m.box(Math.cos(a)*r, y0+(y1-y0)*t, Math.sin(a)*r*rz, .09,.085,.09, i%3 ? snake : scale); } };
-  const limb = (top, bottom, col, extra) => make(m => { m.cone(0,-.55,0, bottom,.55, col, top, 10); if (extra) extra(m); });
+  const cloth = () => CLOTH;
   return {
-    torso: make(m => { m.cone(0,0,0, .27,.45, skin, .3, 12); m.cone(0,.45,0, .3,.36, skin, .46, 12); flat(m,0,.62);
-      for (const x of [-.17,.17]) { m.box(x,.5,-.24, .3,.2,.07, skin); m.box(x*.45,.09,-.175, .12,.1,.04, shade);
-        m.box(x*.45,.21,-.18, .12,.1,.04, shade); m.box(x*.45,.33,-.19, .12,.1,.04, shade); }
-      coil(m, .06,.74, .33,.47, 2, .64); m.box(.06,.6,-.33, .14,.09,.2, snake); m.box(.1,.63,-.43, .03,.03,.03, [.7,.3,.9]);
-      const a = m.data.length; m.cone(0,-.08,0, .34,.2, cloth, .29, 12); flat(m,a,.75); }),
-    head: make(m => { m.cone(0,0,0, .1,.14, skin, .1, 8); m.cone(0,.1,0, .12,.2, skin, .25, 10); m.cone(0,.3,0, .25,.22, skin, .22, 10);
-      for (const [x,col] of [[-.1,[.6,.2,1]],[.1,[.85,.86,.9]]]) { m.box(x,.28,-.235, .1,.055,.04, col); m.box(x,.355,-.24, .15,.03,.04, shade); }
-      m.box(0,.2,-.25, .045,.09,.05, shade); m.box(0,.12,-.2, .11,.022,.04, [.4,.25,.27]);
-      const c = [0,.42,0];
-      for (let i = 0; i < 46; i++) { const a = i*2.4, up = (i%7)/7, r = .27-up*.12, y = .38+up*.2;
-        const front = Math.sin(a) < -.5, tip = [Math.cos(a)*(r+.2), y+(front ? -.04 : .14+up*.12), Math.sin(a)*(r+.17)];
-        const l = [Math.cos(a-.45)*r, y, Math.sin(a-.45)*r], q = [Math.cos(a+.45)*r, y, Math.sin(a+.45)*r];
-        m.tri(l,q,tip, hair, c); m.tri(l,q,[0,.62,0], hair, [0,.3,0]); } }),
-    thigh: limb(.24,.27, cloth), shin: limb(.27,.3, cloth, m => m.box(0,-.62,-.08, .22,.11,.42, shade)),
-    arm: limb(.17,.12, skin, m => coil(m, -.5,0, .15,.19, 2)),
-    fore: limb(.13,.085, skin, m => { coil(m, -.5,0, .11,.145, 2); m.box(0,-.66,0, .15,.14,.11, skin);
-      for (const x of [-.05,0,.05]) m.box(x,-.73,-.02, .035,.1,.05, shade); }),
-    sash: make(m => m.quad([-.09,0,0],[.09,0,0],[.04,-1.1,0],[-.12,-1,0], cloth, [0,0,1]))
+    torso: make(m => {
+      tube(m, [[0,.25],[.2,.24],[.45,.34],[.62,.42],[.73,.4],[.82,.13]], .62, (y,a,p) => {
+        const front = Math.sin(a) < -.5;
+        if (y > .36 && (front ? Math.abs(p[0]) > .13 : true)) return tattoo(y,a);
+        if (front && y < .42 && (Math.abs(p[0]) < .025 || y%.12 < .022)) return [.62,.5,.48];
+        return SKIN; });
+      tube(m, [[-.14,.3],[.04,.27],[.11,.26]], .75, cloth); }),
+    head: make(m => {
+      tube(m, [[0,.09],[.16,.085]], 1, () => SKIN, 12);
+      ball(m, 0,.35,0, .2,.235,.21, SKIN); ball(m, 0,.24,-.05, .13,.11,.15, SKIN);
+      for (const x of [-.075,.075]) { m.box(x,.345,-.207, .072,.032,.012, [.98,.98,1]); m.box(x,.345,-.216, .018,.026,.006, [.7,.72,.78]);
+        m.box(x,.383,-.207, .09,.014,.016, [.35,.27,.28]); }
+      m.box(0,.27,-.215, .03,.07,.04, [.68,.55,.52]); m.box(0,.19,-.195, .08,.012,.012, [.45,.28,.3]);
+      ball(m, 0,.4,.025, .222,.21,.228, HAIR, .15);
+      for (let i = 0; i < 90; i++) {
+        const up = .15+.85*(i/90), a = i*2.39996, r = Math.sqrt(1-up*up);
+        const n = [Math.cos(a)*r, up, Math.sin(a)*r], base = [n[0]*.22, .4+n[1]*.21, .02+n[2]*.22];
+        const front = n[2] < -.5, len = .09+(i%5)*.012;
+        const tip = [base[0]+n[0]*len+(i%3-1)*.035, Math.max(front ? .41 : .28, base[1]+n[1]*len-.075), base[2]+n[2]*len*(front ? .35 : 1)];
+        const s = [-Math.sin(a)*.045, 0, Math.cos(a)*.045];
+        m.tri([base[0]+s[0], base[1], base[2]+s[2]], [base[0]-s[0], base[1], base[2]-s[2]], tip, i%4 ? HAIR : [.8,.8,.86], [0,.35,0]);
+      } }),
+    thigh: make(m => tube(m, [[-.6,.21],[0,.2],[.06,.12]], 1, cloth, 14)),
+    shin: make(m => { tube(m, [[-.57,.25],[-.2,.23],[0,.21]], 1, cloth, 14); ball(m, 0,-.6,-.07, .1,.07,.19, [.5,.42,.4]); }),
+    arm: make(m => { ball(m, 0,0,0, .15,.15,.15, SKIN); tube(m, [[-.56,.085],[-.3,.125],[0,.13]], 1, tattoo, 14); }),
+    fore: make(m => { ball(m, 0,0,0, .088,.088,.088, SKIN); tube(m, [[-.56,.058],[-.18,.105],[0,.088]], 1, tattoo, 14);
+      ball(m, 0,-.63,0, .072,.09,.055, SKIN); m.box(0,-.74,-.015, .1,.07,.055, SKIN); }),
+    sash: make(m => m.quad([-.09,0,0],[.09,0,0],[.04,-1.1,0],[-.12,-1,0], CLOTH, [0,0,1]))
   };
+}
+// Veyzereth's Fang: claw hilt, red eye, rough black spine, steel-green edges
+function fangModel(m) {
+  const dark=[.12,.12,.13], rough=[.21,.2,.2], edge=[.36,.55,.52], red=[.75,.06,.08];
+  m.box(0,-.04,.12, .07,.08,.34, dark); ball(m, 0,0,.4, .05,.075,.075, red);
+  for (const s of [-1,1]) { m.tri([0,s*.03,.3],[0,s*.11,.42],[0,s*.14,.55], dark, [.05,0,.4]);
+    for (const [z,y] of [[-.06,.28],[-.2,.22]]) { m.box(0,s*.1-.035,z, .09,.07,.11, rough);
+      m.tri([.04,s*.12,z-.06],[-.04,s*.12,z+.06],[0,s*y,z+.17], dark, [0,0,z]); } }
+  for (const x of [-.018,.018]) { const c = [0,0,-1];
+    m.quad([x,.13,-.12],[x,.14,-1.35],[x,-.14,-1.35],[x,-.13,-.12], edge, c);
+    m.tri([x,.14,-1.35],[x,0,-1.85],[x,-.14,-1.35], edge, c); }
+  for (let i = 0; i < 20; i++) { const z = -.14-i*.07, w = .085-i*.0023;
+    m.box(0,-w,z, .075,w*2,.075, i%2 ? dark : rough);
+    for (const s of [-1,1]) m.tri([0,s*w,z+.04],[0,s*w,z-.04],[s*.02,s*(w+.045),z+.05], dark, [0,0,z]); }
+}
+function bladeModel(m, w) {
+  if (w.name === "Veyzereth's Fang") return fangModel(m);
+  if (w.name === 'Frying Pan') { m.box(0,0,0, .1,.1,.35, [.4,.25,.15]); return m.cone(0,0,-.6, .35,.1, [.2,.2,.22], .35, 9); }
+  const great = w.name === 'Great Sword', len = great ? 1.6 : w.name === 'Short Sword' ? .75 : 1.3;
+  m.box(0,-.035,.14, .06,.07,.34, [.14,.1,.1]); m.box(0,-.11,-.05, great ? .14 : .1, great ? .42 : .22, .04, [.6,.5,.2]);
+  m.box(0,great ? -.13 : -.045,-len/2-.07, .025,great ? .26 : .09,len, [.82,.85,.9]);
+  m.tri([0,great ? .13 : .045,-len-.07],[0,0,-len-.3],[0,great ? -.13 : -.045,-len-.07], [.9,.92,.96], [.1,0,-len]);
 }
 // flames that wrap the body
 function buildFlames(renderer, rgb) {

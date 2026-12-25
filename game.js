@@ -11,10 +11,7 @@
   const solidMesh = f => { const m = new Mesh(); f(m); return renderer.upload(m); };
   const buildArms = () => {
     for (const w of WEAPONS) gunMesh[w.name] = solidMesh(m => {
-      if (w.type !== 'melee') return gunModel(m, w);
-      m.box(0,0,0, .1,.1,.35, [.4,.25,.15]);
-      if (w.name === 'Frying Pan') m.cone(0,0,-.6, .35,.1, [.2,.2,.22], .35, 9);
-      else m.box(0,0,-.8, .05,.16,1.3, [.95,.8,.3]);
+      return w.type === 'melee' ? bladeModel(m, w) : gunModel(m, w);
     });
     dummy = solidMesh(m => { m.box(0,0,0, .3,.9,.3, [.45,.3,.18]); m.box(0,.9,0, 1,.95,.4, [.9,.25,.2]);
       m.box(0,1.15,.22, .45,.45,.05, [1,1,1]); m.box(0,1.15,-.22, .45,.45,.05, [1,1,1]); m.box(0,1.85,0, .55,.55,.55, [.95,.8,.4]); });
@@ -224,7 +221,7 @@
     for (let n = 0; n < 6; n++) input['s'+n] = false;
     input.aura = false;
     for (let n = 0; n < 6; n++) { const b = document.querySelector('[data-act=s'+n+']');
-      b.hidden = !arms.tiger || !!ride; b.textContent = f.cds[n] ? Math.ceil(f.cds[n]) : SKILLS[n][0]; }
+      set(b,'hidden', !arms.tiger || !!ride); set(b,'textContent', String(f.cds[n] ? Math.ceil(f.cds[n]) : SKILLS[n][0])); }
     $('au').style.width = f.energy+'%';
   };
   const sized = (x,y,z,w,h,yaw=0) => M.mul(at(x,y,z,0,yaw), [w,0,0,0, 0,h,0,0, 0,0,w,0, 0,0,0,1]);
@@ -241,6 +238,7 @@
       renderer.glow(c[i], sized(p.x, p.y, p.z, big*(1-i*.16), big*flick, clock*(i ? -2.6 : 1.7)), i ? .34 : .24); }
   };
   $('colour').onchange = e => colour = e.target.value;
+  const set = (el, key, value) => { if (el[key] !== value) el[key] = value; };
   const survival = () => match && match.mode === 'survival';
   window.startMatch = (mode, level, minutes) => {
     match = newMatch(mode, level, minutes); near = near || makeGrid(world.solids);
@@ -404,21 +402,27 @@
       if (arms.tiger) hold = tigerPose(fighter, o, clock);
       if (p.roll > 0 || p.slide > 0 && arms.tiger) hold = null;
       if (p.roll > 0) Object.assign(o, {hl:1.6, kl:-2.1, hr:1.6, kr:-2.1, al:1.2, ar:1.2, el:1.8, er:1.8});
-      gunAt = drawPerson(renderer, hero, {...p, yaw:bodyYaw + (fighter.spin ? fighter.spin*Math.PI*4 : 0)}, o, Math.max(-1.4, Math.min(1.4, turn)), pitch*.6, hold).gun;
+      const body = drawPerson(renderer, hero, {...p, yaw:bodyYaw + (fighter.spin ? fighter.spin*Math.PI*4 : 0)}, o, Math.max(-1.4, Math.min(1.4, turn)), pitch*.6, hold);
+      gunAt = body.gun;
+      if (body.gun2) renderer.mesh(gunMesh[BLADES[arms.blade].name], body.gun2);
+      if (!arms.knife) {   // the sword rides on his back until drawn
+        const c = Math.cos(.55), n = Math.sin(.55);
+        renderer.mesh(gunMesh[BLADES[arms.blade].name], M.mul(body.chest, M.mul([c,n,0,0, -n,c,0,0, 0,0,1,0, .42,1.05,.33,1], at(0,0,0,-1.5708,1.5708))));
+      }
       const flow = Math.min(1.2, Math.hypot(...vel)/10) + Math.sin(clock*4)*.08;
-      for (const x of [-.24,.24]) renderer.mesh(hero.sash, M.mul(at(p.x, gunAt === undefined ? p.y+1 : p.y+1.05, p.z, 0, bodyYaw), at(x,0,.3,flow)));
+      for (const x of [-.24,.24]) renderer.mesh(hero.sash, M.mul(at(p.x, p.y+1.05, p.z, 0, bodyYaw), at(x,0,.3,flow)));
     }
     drawBlasts(dt); drawFoes();
     for (const o of rides) if (input.third || o !== ride) renderer.mesh(rideMesh[o.type], at(o.x,o.y,o.z,o.pitch,o.yaw));
     const useButton = document.querySelector('[data-act=use]');
-    useButton.hidden = !ride && !nearRide(); useButton.textContent = ride ? 'Exit' : 'Drive';
+    set(useButton,'hidden', !ride && !nearRide()); set(useButton,'textContent', ride ? 'Exit' : 'Drive');
     if (!ride) scene(eye, yaw, pitch, gunAt, dt);
     drawAura();
     input.third = wasThird;
     $('hp').style.width = p.health+'%'; $('st').style.width = p.stamina+'%'; $('fu').style.width = p.fuel+'%';
     frames++;
     if (now-since > 500) {
-      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.15.0' + (ride ? ', vehicle ' + Math.ceil(ride.hp) + '%' : '') + ', grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
+      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.16.0' + (ride ? ', vehicle ' + Math.ceil(ride.hp) + '%' : '') + ', grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
       frames = 0; since = now;
     }
     requestAnimationFrame(loop);
