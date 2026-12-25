@@ -21,6 +21,27 @@ function ball(m, x,y,z, rx,ry,rz, col, from=-1) {
     push3(m, [a,b,c,a,c,d], col);
   }
 }
+// A tapered four-sided lock gives the hairstyle volume instead of loose paper-like spikes.
+function hairStrand(m, points, widths, col) {
+  const rings = points.map((point,i) => {
+    const before = points[Math.max(0,i-1)], after = points[Math.min(points.length-1,i+1)];
+    const tangent = M.norm(M.sub(after,before));
+    let side = M.cross(tangent,[0,0,1]);
+    if (Math.hypot(...side) < .01) side = M.cross(tangent,[0,1,0]);
+    side = M.norm(side);
+    const depth = M.norm(M.cross(tangent,side)), w = widths[i];
+    return [
+      point.map((v,k)=>v+side[k]*w),
+      point.map((v,k)=>v+depth[k]*w*.42),
+      point.map((v,k)=>v-side[k]*w),
+      point.map((v,k)=>v-depth[k]*w*.42)
+    ];
+  });
+  for (let i=0;i<rings.length-1;i++) {
+    const center = points[i].map((v,k)=>(v+points[i+1][k])/2);
+    for (let j=0;j<4;j++) m.quad(rings[i][j],rings[i][(j+1)%4],rings[i+1][(j+1)%4],rings[i+1][j],col,center);
+  }
+}
 // tribal flame streaks, flat on the skin
 const tattoo = (y,a) => Math.sin(a*3+y*17) + .7*Math.sin(y*29-a*5) > 1.05 ? INK : SKIN;
 function buildHero(renderer) {
@@ -40,15 +61,30 @@ function buildHero(renderer) {
       for (const x of [-.075,.075]) { m.box(x,.345,-.207, .072,.032,.012, [.98,.98,1]); m.box(x,.345,-.216, .018,.026,.006, [.7,.72,.78]);
         m.box(x,.383,-.207, .09,.014,.016, [.35,.27,.28]); }
       m.box(0,.27,-.215, .03,.07,.04, [.68,.55,.52]); m.box(0,.19,-.195, .08,.012,.012, [.45,.28,.3]);
-      ball(m, 0,.4,.025, .222,.21,.228, HAIR, .15);
-      for (let i = 0; i < 90; i++) {
-        const up = .15+.85*(i/90), a = i*2.39996, r = Math.sqrt(1-up*up);
-        const n = [Math.cos(a)*r, up, Math.sin(a)*r], base = [n[0]*.22, .4+n[1]*.21, .02+n[2]*.22];
-        const front = n[2] < -.5, len = .09+(i%5)*.012;
-        const tip = [base[0]+n[0]*len+(i%3-1)*.035, Math.max(front ? .41 : .28, base[1]+n[1]*len-.075), base[2]+n[2]*len*(front ? .35 : 1)];
-        const s = [-Math.sin(a)*.045, 0, Math.cos(a)*.045];
-        m.tri([base[0]+s[0], base[1], base[2]+s[2]], [base[0]-s[0], base[1], base[2]-s[2]], tip, i%4 ? HAIR : [.8,.8,.86], [0,.35,0]);
-      } }),
+      // Smooth scalp cap, swept-back crown locks, controlled fringe and cheek-length side locks.
+      ball(m, 0,.405,.025, .222,.205,.23, [.91,.93,.97], .015);
+      const pale=[.96,.97,1], shade=[.82,.85,.91], cool=[.88,.91,.96];
+      // The top layers flow from the hairline toward the back of the head.
+      for (let i=0;i<5;i++) {
+        const x=-.16+i*.08, bend=(i-2)*.012;
+        hairStrand(m, [[x,.535,-.055],[x*.86,.61,-.005],[x*.72,.59,.105+bend],[x*.54,.50,.235+bend]], [.038,.060,.043,.002], i%2 ? pale : cool);
+      }
+      // A separated, tapered fringe frames the forehead without hiding the eyes.
+      for (let i=0;i<5;i++) {
+        const x=-.16+i*.08, drift=(i-2)*.012;
+        hairStrand(m, [[x,.545,-.085],[x+drift,.515,-.16],[x+drift*1.3,.475,-.215],[x+drift*1.5,.435+(i%2)*.018,-.238]], [.036,.052,.035,.002], i%2 ? pale : shade);
+      }
+      // Long temple locks soften the silhouette on both sides of the face.
+      for (const side of [-1,1]) {
+        hairStrand(m, [[side*.17,.49,-.015],[side*.215,.40,-.055],[side*.235,.27,-.075],[side*.205,.125,-.055]], [.055,.064,.040,.002], pale);
+        hairStrand(m, [[side*.19,.45,.075],[side*.225,.36,.13],[side*.22,.245,.19],[side*.18,.17,.21]], [.042,.050,.032,.002], cool);
+      }
+      // Short layered locks at the nape keep the rear profile finished.
+      for (let i=0;i<4;i++) {
+        const x=-.14+i*.093;
+        hairStrand(m, [[x,.48,.16],[x*1.12,.39,.22],[x*1.08,.27,.245],[x*.98,.20,.22]], [.045,.052,.032,.002], i%2 ? pale : shade);
+      }
+    }),
     thigh: make(m => tube(m, [[-.6,.21],[0,.2],[.06,.12]], 1, cloth, 14)),
     shin: make(m => { tube(m, [[-.57,.25],[-.2,.23],[0,.21]], 1, cloth, 14); ball(m, 0,-.6,-.07, .1,.07,.19, [.5,.42,.4]); }),
     arm: make(m => { ball(m, 0,0,0, .15,.15,.15, SKIN); tube(m, [[-.56,.085],[-.3,.125],[0,.13]], 1, tattoo, 14); }),

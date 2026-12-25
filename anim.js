@@ -60,19 +60,107 @@ function reach(s, t, side) {
   const pole = [side*.7,-1,.3], along = M.dot(pole,n), q = M.norm(M.sub(pole, n.map(v => v*along)));
   return {elbow: s.map((v,k) => v+(n[k]*cos+q[k]*sin)*a), hand: s.map((v,k) => v+n[k]*len)};
 }
-// sword stances. u runs from 0 to 1 during a cut
+// Melee animation. h.swing counts down from 1 to 0, so time moves forward.
+const swordClamp = v => Math.max(0, Math.min(1, v));
+const swordSmooth = v => v*v*(3-2*v);
+function swordPoseAt(keys, time) {
+  let i = 0;
+  while (i < keys.length-2 && time > keys[i+1][0]) i++;
+  const a = keys[i], b = keys[i+1];
+  const t = swordClamp((time-a[0]) / Math.max(.0001, b[0]-a[0]));
+  // The strike accelerates sharply; anticipation, follow-through and recovery stay fluid.
+  const e = i === 1 ? 1-Math.pow(1-t, 3) : swordSmooth(t);
+  return a.slice(1).map((v,k) => v+(b[k+1]-v)*e);
+}
+function swordTransform(v) {
+  return M.mul(at(v[0],v[1],v[2]), at(0,0,0,v[3],v[4]));
+}
 function stance(h, kind) {
-  const cut = h.swing > 0, u = cut ? 1-Math.min(1,h.swing) : 0, arc = Math.sin(u*Math.PI);
-  const place = (x,y,z,rx,ry=0) => M.mul(at(x,y,z), at(0,0,0,rx,ry));
-  let gun, gun2 = null, second = [0,0,.2];
-  if (kind === 'great') gun = cut ? place(.2-u*.2, .8-u*.25, -.45-arc*.4, .15, -1.4+u*3) : place(.22,.7,-.42, .22,1.35);
-  else if (kind === 'low') gun = cut ? place(.05, 1.15-u*.95, -.5-arc*.35, 2.2-u*3) : place(.04,.22,-.62, .85);
-  else if (kind === 'dual') {
-    gun = cut ? place(.35, 1.15-u*.8, -.35-arc*.5, 2-u*2.8) : place(.36,1.14,-.2, .55,1);
-    gun2 = cut ? place(-.3, .4+arc*.4, -.65-arc*.3, 1.4-u*2) : place(-.24,.36,-.62, 1.45);
+  const active = h.swing > 0;
+  const t = active ? swordClamp(1-h.swing) : 1;
+  const idleGreat = [.22,.7,-.42,.22,1.35];
+  const idleLow = [.04,.22,-.62,.85,0];
+  let mainKeys, offKeys = null, second = [0,0,.25];
+
+  if (kind === 'great') {
+    mainKeys = [
+      [0, ...idleGreat],
+      [.16,.36,1.00,-.30,-.22,.78],       // draw the blade high beside the shoulder
+      [.48,-.34,.44,-.74,.92,-.48],       // committed diagonal cut
+      [.69,-.46,.25,-.52,1.18,-1.02],    // let the weight travel through the target
+      [.87,.02,.57,-.43,.46,.38],        // recover without snapping
+      [1, ...idleGreat]
+    ];
+  } else if (kind === 'low') {
+    mainKeys = [
+      [0, ...idleLow],
+      [.14,.28,.82,-.34,-.82,.72],
+      [.41,-.34,.39,-.78,.96,-1.12],
+      [.64,-.43,.22,-.48,.72,-1.48],
+      [.86,.06,.45,-.50,.80,.18],
+      [1, ...idleLow]
+    ];
+  } else if (kind === 'dual') {
+    mainKeys = [
+      [0,.36,1.14,-.20,.55,1],
+      [.14,.48,1.08,-.30,-.72,1.15],
+      [.42,-.36,.43,-.78,1.06,-1.02],
+      [.66,-.42,.34,-.44,.72,-1.42],
+      [.87,.22,.72,-.28,.15,.42],
+      [1,.36,1.14,-.20,.55,1]
+    ];
+    offKeys = [
+      [0,-.24,.36,-.62,1.45,0],
+      [.14,-.45,.70,-.30,-.68,-.78],
+      [.42,.36,.30,-.78,.90,1.08],
+      [.66,.43,.24,-.45,.58,1.38],
+      [.87,-.12,.43,-.30,-.18,-.42],
+      [1,-.24,.36,-.62,1.45,0]
+    ];
     second = null;
-  } else { gun = cut ? place(.4, 1.1-u*.8, -.5-arc*.4, 2-u*2.8) : place(.46,.2,-.45, .5); second = null; }
-  return {gun, gun2, right: move(gun,[0,0,.03]), left: gun2 ? move(gun2,[0,0,.03]) : second && move(gun,second)};
+  } else {
+    // One-handed weapons use a compact side cut, with a distinct follow-through.
+    mainKeys = [
+      [0,.46,.20,-.45,.50,0],
+      [.14,.52,.83,-.30,-.85,.72],
+      [.42,-.28,.38,-.74,.96,-1.08],
+      [.65,-.36,.22,-.48,.70,-1.36],
+      [.87,.32,.38,-.32,.28,.28],
+      [1,.46,.20,-.45,.50,0]
+    ];
+    second = null;
+  }
+
+  const gun = swordTransform(swordPoseAt(mainKeys, t));
+  const gun2 = offKeys ? swordTransform(swordPoseAt(offKeys, t)) : null;
+  return {
+    gun,
+    gun2,
+    right: move(gun,[0,0,.035]),
+    left: gun2 ? move(gun2,[0,0,.035]) : second && move(gun,second)
+  };
+}
+// A flat, close-fitting diagonal mount: blade to the left shoulder, hilt to the right waist.
+// The local sword's broad face is rotated outward, so it reads clearly from behind.
+function swordBackMount(chest, weapon) {
+  const scale = weapon && weapon.name === "Veyzereth's Fang" ? .90 : .88;
+  const mount = [
+    0,0,1,0,
+    -.8,-.6,0,0,
+    .6,-.8,0,0,
+    0,.10,.235,1
+  ];
+  const sizing = [scale,0,0,0, 0,scale,0,0, 0,0,scale,0, 0,0,0,1];
+  return M.mul(chest, M.mul(mount, sizing));
+}
+// The torso joins the cut instead of leaving the arms to do all the work.
+function meleeBodyMotion(hold) {
+  if (!hold || !hold.w || hold.w.type !== 'melee' || !(hold.swing > 0)) return {lean:0, twist:0};
+  const keys = [
+    [0,0,0], [.16,-.075,-.28], [.48,.12,.34], [.69,.075,.19], [.87,0,.025], [1,0,0]
+  ];
+  const pose = swordPoseAt(keys, swordClamp(1-hold.swing));
+  return {lean:pose[0], twist:pose[1]};
 }
 // where the weapon and both hands sit, in chest space
 function grip(h, lean) {
@@ -93,7 +181,8 @@ function drawPerson(r, parts, p, o, headTurn, headTilt, hold) {
   let root = M.mul(at(p.x,p.y,p.z,0,p.yaw), at(0,hip,0));
   if (p.roll > 0)   // somersault around the middle of the body
     root = M.mul(at(p.x,p.y+.8,p.z,0,p.yaw), M.mul(at(0,0,0,-(1-p.roll/.5)*Math.PI*2), at(0,-.3,0)));
-  const chest = M.mul(root, at(0,0,0,o.lean,o.twist||0));
+  const attack = meleeBodyMotion(hold);
+  const chest = M.mul(root, at(0,0,0,o.lean+attack.lean,(o.twist||0)+attack.twist));
   const legs = M.mul(root, at(0,0,0,0,o.hipYaw||0));
   r.mesh(parts.torso, chest);
   r.mesh(parts.head, M.mul(chest, at(0,.8,0,o.tilt ?? headTilt,headTurn-(o.twist||0))));

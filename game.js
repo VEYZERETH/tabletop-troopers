@@ -13,8 +13,36 @@
     for (const w of WEAPONS) gunMesh[w.name] = solidMesh(m => {
       return w.type === 'melee' ? bladeModel(m, w) : gunModel(m, w);
     });
-    dummy = solidMesh(m => { m.box(0,0,0, .3,.9,.3, [.45,.3,.18]); m.box(0,.9,0, 1,.95,.4, [.9,.25,.2]);
-      m.box(0,1.15,.22, .45,.45,.05, [1,1,1]); m.box(0,1.15,-.22, .45,.45,.05, [1,1,1]); m.box(0,1.85,0, .55,.55,.55, [.95,.8,.4]); });
+    dummy = solidMesh(m => {
+      const shell=[.79,.82,.85], joint=[.52,.57,.62], accent=[.68,.72,.76];
+      const tubeAt = (cx,cz,rings,depth,col) => {
+        const part=new Mesh(); tube(part,rings,depth,()=>col,14);
+        for (let i=0;i<part.data.length;i+=9) {
+          part.data[i]+=cx; part.data[i+2]+=cz;
+        }
+        m.data.push(...part.data);
+      };
+      // Narrow waist, shaped chest and pelvis create a clean store-mannequin silhouette.
+      tubeAt(0,0,[[.72,.15],[.82,.19],[.96,.18],[1.18,.24],[1.39,.29],[1.49,.20]],.76,shell);
+      ball(m,0,.79,0,.19,.15,.14,shell);
+      tubeAt(0,0,[[1.43,.065],[1.60,.075]],.9,accent);
+      ball(m,0,1.79,0,.155,.19,.145,shell);
+      // Featureless face keeps the target recognisably mannequin-like.
+      for (const side of [-1,1]) {
+        ball(m,side*.30,1.37,0,.105,.115,.105,shell);
+        tubeAt(side*.37,0,[[.66,.055],[.78,.074],[1.02,.082],[1.25,.095],[1.39,.105]],.82,shell);
+        ball(m,side*.37,.67,0,.067,.07,.067,joint);
+        ball(m,side*.37,.57,-.005,.058,.09,.06,shell);
+        // Slim articulated legs with distinct knees and feet.
+        tubeAt(side*.145,0,[[.09,.075],[.18,.105],[.42,.115],[.68,.125],[.82,.14]],.82,shell);
+        ball(m,side*.145,.43,0,.105,.10,.095,accent);
+        ball(m,side*.145,.075,-.075,.105,.07,.17,shell);
+      }
+      // Small joint collars define the elbows and wrists without breaking the smooth form.
+      for (const side of [-1,1]) {
+        ball(m,side*.37,.93,0,.075,.07,.075,accent);
+      }
+    });
     kit = {health: solidMesh(m => { m.box(0,0,0, 1,.7,1, [1,1,1]); m.box(0,.7,0, .7,.06,.22, [.9,.15,.15]); m.box(0,.7,0, .22,.07,.7, [.9,.15,.15]); }),
       fuel: solidMesh(m => { m.box(0,0,0, .8,1,.5, [.95,.5,.1]); m.box(0,1,0, .3,.2,.3, [.2,.2,.2]); })};
     box = solidMesh(m => m.box(0,0,0, 1.3,1.3,1.3, [.85,.65,.35]));
@@ -406,8 +434,7 @@
       gunAt = body.gun;
       if (body.gun2) renderer.mesh(gunMesh[BLADES[arms.blade].name], body.gun2);
       if (!arms.knife) {   // the sword rides on his back until drawn
-        const c = Math.cos(.55), n = Math.sin(.55);
-        renderer.mesh(gunMesh[BLADES[arms.blade].name], M.mul(body.chest, M.mul([c,n,0,0, -n,c,0,0, 0,0,1,0, .42,1.05,.33,1], at(0,0,0,-1.5708,1.5708))));
+        renderer.mesh(gunMesh[BLADES[arms.blade].name], swordBackMount(body.chest, BLADES[arms.blade]));
       }
       const flow = Math.min(1.2, Math.hypot(...vel)/10) + Math.sin(clock*4)*.08;
       for (const x of [-.24,.24]) renderer.mesh(hero.sash, M.mul(at(p.x, p.y+1.05, p.z, 0, bodyYaw), at(x,0,.3,flow)));
@@ -422,7 +449,7 @@
     $('hp').style.width = p.health+'%'; $('st').style.width = p.stamina+'%'; $('fu').style.width = p.fuel+'%';
     frames++;
     if (now-since > 500) {
-      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.16.0' + (ride ? ', vehicle ' + Math.ceil(ride.hp) + '%' : '') + ', grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
+      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.16.1' + (ride ? ', vehicle ' + Math.ceil(ride.hp) + '%' : '') + ', grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
       frames = 0; since = now;
     }
     requestAnimationFrame(loop);
