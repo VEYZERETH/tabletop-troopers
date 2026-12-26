@@ -463,7 +463,7 @@
         damage(g, amount*power(fighter,colour), [g.x,g.y+2,g.z]); push(g, knock); landed++; } }
     return landed;
   };
-  let shot = null, hero, flames = {}, tiger, bleedClock = 0;
+  let auraBuffers = [], lastEye = [0,0,0], shot = null, hero, flames = {}, tiger, bleedClock = 0;
   const forward = () => [-Math.sin(p.yaw), -Math.cos(p.yaw)];
   const claw = (range, arc, amount, knock) => {
     const before = targets.filter(g => !g.dead).map(g => [g, g.hp]);
@@ -530,52 +530,20 @@
     // AURA: continuous, enveloping energy around the whole character.
     // This branch is independent from Primal Rage below.
     if(f.aura){
-      const key=flames[colour]?colour:'red',layer=flames[key],ring=auraRings[key],shard=auraShards[key];
-      const pressure=f.aura===2,intensity=pressure?1.48:1,pulse=1+.07*Math.sin(clock*(pressure?13:8));
-      for(let i=0;i<3;i++){
-        const direction=i===1?-1:1,rate=(i===0?1.2:i===1?-.82:1.65),angle=clock*rate+i*2.08;
-        const x=p.x+Math.cos(angle)*(.07+i*.035),z=p.z+Math.sin(angle)*(.07+i*.035);
-        const model=layer[i%2],width=intensity*pulse*(i===2?.78:1.02-i*.12),height=intensity*(1+.06*Math.sin(clock*10+i));
-        renderer.glow(model,sized(x,p.y-.06+(i===2?.12:0),z,width,height,angle*direction),pressure?.38:.24);
-      }
-      if(ring){
-        renderer.glow(ring,sized(p.x,p.y+.025,p.z,pressure?1.75:1.22,.035,clock*.42),pressure?.48:.30);
-        if(pressure)renderer.glow(ring,sized(p.x,p.y+.04,p.z,2.05+.12*Math.sin(clock*6),.022,-clock*.28),.24);
-      }
-      if(shard)for(let i=0;i<8;i++){
-        const a=clock*(.62+(i%3)*.16)+i*Math.PI/4;
-        const rise=(clock*(.42+(i%2)*.12)+i*.19)%1;
-        const radius=.48+Math.sin(clock*2+i)*.08;
-        const x=p.x+Math.cos(a)*radius,z=p.z+Math.sin(a)*radius,y=p.y+.25+rise*1.65;
-        renderer.glow(shard,sized(x,y,z,.42,.36,a+Math.PI/2),pressure?.44:.27);
-      }
-    }
-
-    // PRIMAL RAGE: physical predator-state presentation. It deliberately does
-    // not reuse Aura's flame veils or Aura-colour ring. If both are active, the
-    // claw/eye/vapour layer sits on top of Aura as a separate martial buff.
-    if(f.rage&&rageClaws&&rageVapor&&rageEyes){
-      const pulse=.72+.20*(.5+.5*Math.sin(clock*12.5));
-      const yaw=p.yaw,rx=Math.cos(yaw),rz=-Math.sin(yaw),fx=-Math.sin(yaw),fz=-Math.cos(yaw);
-      for(const side of [-1,1]){
-        const hx=p.x+rx*side*.43+fx*.17,hz=p.z+rz*side*.43+fz*.17;
-        renderer.glow(rageClaws,sized(hx,p.y+1.12,hz,.72,.82,yaw+side*.12+Math.sin(clock*8+side)*.10),pulse);
-      }
-      // Eyes only glow during the predator state, making the face readable at a glance.
-      renderer.glow(rageEyes,at(p.x+fx*.19,p.y+1.94,p.z+fz*.19,0,yaw),.72+.18*Math.sin(clock*13));
-      // Short rising wisps of body vapour; unlike Aura these appear in bursts
-      // around the shoulders and fade as they rise.
-      for(let i=0;i<4;i++){
-        const a=clock*(.75+(i%2)*.28)+i*Math.PI/2;
-        const rise=(clock*(.72+(i%2)*.13)+i*.23)%1;
-        const radius=.34+Math.sin(clock*5+i)*.035;
-        const x=p.x+Math.cos(a)*radius,z=p.z+Math.sin(a)*radius;
-        renderer.glow(rageVapor,sized(x,p.y+.78+rise*.92,z,.25,.42,a+Math.PI/2),.22*(1-rise)+.06);
-      }
-      // A chest-height heartbeat pulse is reserved for Primal Rage + Aura.
-      if(f.aura&&ragePulse){
-        const beat=Math.pow(Math.max(0,Math.sin(clock*12.5)),5);
-        renderer.glow(ragePulse,sized(p.x,p.y+1.18,p.z,.78+beat*.16,.04,yaw),.20+beat*.22);
+      const key=AURA[colour]?colour:'red', rgb=AURA[key].rgb, strong=f.aura===2, size=strong?1.3:1;
+      const face=Math.atan2(lastEye[0]-p.x,lastEye[2]-p.z), away=[-Math.sin(face),-Math.cos(face)];
+      const layer=(n,colourRGB,outer,inner,alpha,depth,speed)=>{
+        auraBuffers[n]=renderer.stream(auraFlame(colourRGB,clock*speed,size,outer,inner),auraBuffers[n]&&auraBuffers[n].buf);
+        renderer.glow(auraBuffers[n],at(p.x+away[0]*depth,p.y,p.z+away[1]*depth,0,face),alpha);
+      };
+      const bright=rgb.map(v=>v+(1-v)*.7);
+      layer(0,rgb,1.12,.62,strong?.55:.42,.5,strong?1.5:1);      // outer flame
+      layer(1,bright,.72,.56,.75,.45,strong?1.9:1.3);             // bright rim
+      layer(2,rgb,.66,.5,.22,-.55,1.7);                           // thin licks in front
+      if(auraRings[key])renderer.glow(auraRings[key],sized(p.x,p.y+.025,p.z,strong?1.9:1.35,.035,clock*.4),.35);
+      if(strong&&auraShards.white)for(let i=0;i<7;i++){           // crackling sparks
+        const a=i*2.4+Math.floor(clock*14)*1.7, y=p.y+.4+((i*37+Math.floor(clock*14)*11)%23)/10;
+        renderer.glow(auraShards.white,sized(p.x+Math.cos(a)*.85,y,p.z+Math.sin(a)*.85,.3,.9,a),.85);
       }
     }
   };
@@ -746,6 +714,7 @@
     const jolt = [0,1,2].map(() => (Math.random()-.5)*shake);
     renderer.begin(eye.map((v,i) => v+jolt[i]), at_.map((v,i) => v+jolt[i]), 130*zoom, zoom);
     $('scope').hidden = zoom < 2.5; $('dot').classList.toggle('lock', !!lock);
+    lastEye = eye;
     renderer.mesh(land);
     let gunAt = null;
     if (input.third && !near && ride && ride.type === 'bike')
@@ -775,7 +744,12 @@
       }
       if (p.roll > 0 || p.slide > 0 && arms.tiger) hold = null;
       if (p.roll > 0) Object.assign(o, {hl:1.6, kl:-2.1, hr:1.6, kr:-2.1, al:1.2, ar:1.2, el:1.8, er:1.8});
-      const body = drawPerson(renderer, hero, {...p, yaw:bodyYaw + (fighter.spin ? fighter.spin*Math.PI*4 : 0)}, o, Math.max(-1.4, Math.min(1.4, turn)), pitch*.6, hold);
+      const list = [], recorder = {mesh:(m,place) => list.push([m,place])};
+      const body = drawPerson(recorder, hero, {...p, yaw:bodyYaw + (fighter.spin ? fighter.spin*Math.PI*4 : 0)}, o, Math.max(-1.4, Math.min(1.4, turn)), pitch*.6, hold);
+      // Kaioken-style buff: a tight red outline and flushed body, no flames
+      const rage = fighter.rage > 0, beat = .5+.5*Math.sin(clock*14);
+      if (rage) for (const [m,place] of list) { renderer.glow(m, place, .3, .085+.025*beat, [1,.08,.04,1]); renderer.glow(m, place, .7, .04, [1,.3,.15,1]); }
+      for (const [m,place] of list) renderer.mesh(m, place, 1, 0, rage ? [1,.12,.08,.22+.1*beat] : null);
       gunAt = body.gun;
       if (body.gun2) renderer.mesh(gunMesh[BLADES[arms.blade].name], body.gun2);
       if (!arms.knife) {   // the sword rides on his back until drawn
@@ -802,7 +776,7 @@
     if(combatStatus){combatStatus.hidden=!(fighter&&fighter.rage>0);combatStatus.textContent=(fighter&&fighter.rage>0)?'PRIMAL RAGE · PREDATOR MOMENTUM':'';}
     frames++;
     if (now-since > 500) {
-      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.18.1' + (ride ? ', vehicle ' + Math.ceil(ride.hp) + '%' : '') + ', grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
+      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.19.0' + (ride ? ', vehicle ' + Math.ceil(ride.hp) + '%' : '') + ', grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
       frames = 0; since = now;
     }
     requestAnimationFrame(loop);

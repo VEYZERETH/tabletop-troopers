@@ -1,0 +1,87 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Veyzereth model test</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#59636d;font:14px system-ui;color:#fff}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+div{position:fixed;left:8px;right:8px;bottom:8px;background:#000a;padding:8px;border-radius:10px}
+select,button{font:inherit;padding:10px;margin:2px}select{width:100%}p{position:fixed;left:10px;top:4px}</style></head><body>
+<canvas id="c"></canvas><p id="info">Loading 16 MB model…</p>
+<div><select id="clip"></select><button id="prev">◀</button><button id="next">▶</button><button id="pause">Pause</button>
+<label><input id="place" type="checkbox" checked> Stay in place</label><br>
+Speed <input id="speed" type="range" min=".1" max="2" step=".1" value="1"> Zoom <input id="zoom" type="range" min="1.8" max="7" step=".1" value="3.8"></div>
+<script src="engine.js"></script><script src="glb.js"></script>
+<script>
+const $ = id => document.getElementById(id), canvas = $('c'), gl = canvas.getContext('webgl');
+const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); return s; };
+async function start() {
+  const res = await fetch('GYLPH_Master_Character_v6.glb');
+  if (!res.ok) throw Error('Model file not found (' + res.status + ')');
+  const model = loadGLB(await res.arrayBuffer());
+  const prog = gl.createProgram();
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, `attribute vec3 p,n; attribute vec2 uv; attribute vec4 ji,w;
+    uniform mat4 vp; uniform mat4 bone[${model.bones}]; uniform float skin; varying vec2 t; varying float l;
+    void main(){ mat4 m=bone[int(ji.x)]*w.x+bone[int(ji.y)]*w.y+bone[int(ji.z)]*w.z+bone[int(ji.w)]*w.w;
+      vec4 q=skin>.5?m*vec4(p,1.):vec4(p,1.); vec3 nn=skin>.5?normalize(mat3(m)*n):n;
+      t=uv; l=.6+.5*max(dot(nn,normalize(vec3(.4,.8,.5))),0.); gl_Position=vp*q; }`));
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, `precision mediump float; uniform sampler2D tex; uniform float skin; varying vec2 t; varying float l;
+    void main(){ gl_FragColor=skin>.5?vec4(texture2D(tex,t).rgb*l,1.):vec4(.8,.85,.9,1.); }`));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error('This phone cannot skin the model: ' + gl.getProgramInfoLog(prog));
+  gl.useProgram(prog); gl.enable(gl.DEPTH_TEST);
+  const wide = gl.getExtension('OES_element_index_uint');
+  const buffer = (data, target = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
+  const names = [['p','pos',3],['n','nor',3],['uv','uv',2],['ji','joints',4],['w','weights',4]];
+  const parts = [];
+  for (const pr of model.prims) {
+    const tex = gl.createTexture(), info = pr.material.pbrMetallicRoughness.baseColorTexture;
+    const bitmap = await createImageBitmap(model.image(info.index));
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    const uint = pr.index instanceof Uint32Array;
+    if (uint && !wide) throw Error('This phone cannot draw a model this large');
+    parts.push({tex, uint, count: pr.index.length, index: buffer(pr.index, gl.ELEMENT_ARRAY_BUFFER),
+      attrs: names.map(([a,key,size]) => ({loc: gl.getAttribLocation(prog, a), size, buf: buffer(pr[key])}))});
+  }
+  const floor = [];
+  for (let i = -4; i <= 4; i++) floor.push(i/2,0,-2, i/2,0,2, -2,0,i/2, 2,0,i/2);
+  const lines = buffer(new Float32Array(floor));
+  const u = n => gl.getUniformLocation(prog, n), uVP = u('vp'), uBone = u('bone[0]'), uSkin = u('skin');
+  model.clips.forEach((c,i) => $('clip').add(new Option((i+1) + '. ' + c.name, i)));
+  let time = 0, last = performance.now(), paused = false, yaw = 0, drag = null, frames = 0, since = last, fps = 0;
+  const choose = i => { $('clip').value = (i+model.clips.length) % model.clips.length; time = 0; };
+  $('clip').onchange = () => time = 0;
+  $('prev').onclick = () => choose(+$('clip').value-1); $('next').onclick = () => choose(+$('clip').value+1);
+  $('pause').onclick = () => paused = !paused;
+  canvas.onpointerdown = e => drag = e.clientX; canvas.onpointerup = () => drag = null;
+  canvas.onpointermove = e => { if (drag !== null) { yaw += (e.clientX-drag)*.01; drag = e.clientX; } };
+  const draw = now => {
+    const dt = Math.min(.05, (now-last)/1000); last = now;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const clip = model.clips[+$('clip').value], len = model.length(clip);
+    if (!paused) time = (time + dt*$('speed').value) % len;
+    const d = +$('zoom').value*Math.max(1, .8*h/w), eye = [Math.sin(yaw)*d, 1.5, Math.cos(yaw)*d];
+    gl.viewport(0,0,w,h); gl.clearColor(.35,.39,.43,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix4fv(uVP, false, M.mul(M.perspective(.7, w/h, .1, 50), M.lookAt(eye, [0,.8,0])));
+    gl.uniform1f(uSkin, 0);
+    for (let i = 0; i < 5; i++) gl.disableVertexAttribArray(i);
+    const lp = gl.getAttribLocation(prog, 'p');
+    gl.bindBuffer(gl.ARRAY_BUFFER, lines); gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp,3,gl.FLOAT,false,0,0);
+    gl.drawArrays(gl.LINES, 0, floor.length/3);
+    gl.uniform1f(uSkin, 1);
+    gl.uniformMatrix4fv(uBone, false, model.pose(clip, time, $('place').checked));
+    for (const part of parts) {
+      for (const a of part.attrs) { gl.bindBuffer(gl.ARRAY_BUFFER, a.buf); gl.enableVertexAttribArray(a.loc); gl.vertexAttribPointer(a.loc, a.size, gl.FLOAT, false, 0, 0); }
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, part.index); gl.bindTexture(gl.TEXTURE_2D, part.tex);
+      gl.drawElements(gl.TRIANGLES, part.count, part.uint ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
+    }
+    if (++frames && now-since > 1000) { fps = Math.round(frames*1000/(now-since)); frames = 0; since = now; }
+    $('info').textContent = `${clip.name} · ${len.toFixed(2)} s · ${fps} fps`;
+    requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+}
+start().catch(e => $('info').textContent = e.message);
+</script></body></html>

@@ -65,10 +65,10 @@ class Renderer {
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
       gl.attachShader(prog, s);
     };
-    add(gl.VERTEX_SHADER, `attribute vec3 p,n,c; uniform mat4 m; varying vec3 col; varying float dist;
-      void main(){ gl_Position=m*vec4(p,1.);
+    add(gl.VERTEX_SHADER, `attribute vec3 p,n,c; uniform mat4 m; uniform float grow; uniform vec4 tint; varying vec3 col; varying float dist;
+      void main(){ gl_Position=m*vec4(p+n*grow,1.);
       float l=.55+.45*max(dot(n,normalize(vec3(.4,.85,.3))),0.);
-      col=c*l; dist=gl_Position.w; }`);
+      col=mix(c*l,tint.rgb,tint.a); dist=gl_Position.w; }`);
     add(gl.FRAGMENT_SHADER, `precision mediump float; varying vec3 col; varying float dist; uniform float fs; uniform float al;
       void main(){ float f=clamp((dist-fs)/420.,0.,1.);
       gl_FragColor=vec4(mix(col,vec3(.56,.816,.91),f),al); }`);
@@ -77,6 +77,8 @@ class Renderer {
     this.uM = gl.getUniformLocation(prog, 'm');
     this.uF = gl.getUniformLocation(prog, 'fs');
     this.uA = gl.getUniformLocation(prog, 'al');
+    this.uG = gl.getUniformLocation(prog, 'grow');
+    this.uT = gl.getUniformLocation(prog, 'tint');
     gl.enable(gl.DEPTH_TEST);
     gl.clearColor(.56, .816, .91, 1);
   }
@@ -97,14 +99,22 @@ class Renderer {
     this.vp = M.mul(M.perspective(fov, w/h, .3, 900), M.lookAt(eye, target));
     gl.uniform1f(this.uF, fog);
   }
-  glow(model, place, alpha) {
+  // a buffer that is refilled every frame (for the flame aura)
+  stream(mesh, buf = this.gl.createBuffer()) {
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.data), gl.DYNAMIC_DRAW);
+    return {buf, count: mesh.data.length / 9};
+  }
+  glow(model, place, alpha, grow, tint) {
     const gl = this.gl;
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-    this.mesh(model, place, alpha);
+    this.mesh(model, place, alpha, grow, tint);
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
-  mesh(model, place, alpha = 1) {
+  mesh(model, place, alpha = 1, grow = 0, tint = [0,0,0,0]) {
     const gl = this.gl;
+    gl.uniform1f(this.uG, grow); gl.uniform4fv(this.uT, tint || [0,0,0,0]);
     gl.uniform1f(this.uA, alpha);
     gl.uniformMatrix4fv(this.uM, false, place ? M.mul(this.vp, place) : this.vp);
     gl.bindBuffer(gl.ARRAY_BUFFER, model.buf);

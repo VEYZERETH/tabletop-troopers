@@ -1,7 +1,7 @@
 'use strict';
 // Aura and Tiger Fist rules (no graphics). Tune the numbers here.
 const AURA = {red:{dmg:1.15, drain:1.3, rgb:[1,.22,.15]}, blue:{dmg:1, drain:.7, rgb:[.25,.6,1]},
-  white:{dmg:1.08, drain:1, rgb:[.95,.97,1]}};
+  white:{dmg:1.08, drain:1, rgb:[.95,.97,1]}, gold:{dmg:1.1, drain:1, rgb:[1,.82,.12]}};
 const M1 = [14,14,20,24,36];
 // name, stamina cost, cooldown seconds
 const SKILLS = [['Barrage',20,5],['Spin Kick',20,6],['Power Punch',25,6],['Step',15,3],['Rage',0,30],['Cannon',50,20]];
