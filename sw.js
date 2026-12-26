@@ -1,4 +1,4 @@
-const VERSION = '0.17.1'; // change this on every update
+const VERSION = '0.18.1'; // change this on every update
 const CACHE = 'tabletop-' + VERSION;
 const FILES = ['./', 'index.html', 'inventory.js', 'engine.js', 'world.js', 'game.js', 'logic.js', 'input.js', 'ai.js', 'hero.js', 'martial.js', 'guns.js', 'vehicles.js', 'blast.js', 'map.js', 'modes.js', 'settings.js', 'anim.js', 'data.js', 'combat.js', 'sound.js',
   'manifest.json', 'icon-192.png', 'icon-512.png'];

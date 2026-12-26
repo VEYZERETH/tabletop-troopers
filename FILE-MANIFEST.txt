@@ -1,0 +1,28 @@
+GYLPH Stage 2 v0.18.1 package
+
+REPLACE in the existing project root:
+  index.html
+  game.js
+  inventory.js
+  anim.js
+  hero.js
+  sw.js
+
+SUPPORT COPIES (unchanged from the supplied source snapshot):
+  engine.js
+  data.js
+These are included for the standalone character preview and Node tests. Keep your existing copies if you have newer local edits; they are not Stage 2 code changes.
+
+DOCUMENTATION:
+  README-STAGE-2.txt
+  MASTER_ROADMAP.md
+  docs/source/GYLPH.txt
+  docs/source/martial_arts_systems_and_more.docx
+  docs/source/STAGES-original.md
+
+LOCAL TESTS:
+  node test-stage2.cjs
+  node test-model.cjs
+
+OPTIONAL PREVIEW:
+  character-preview.html (open from the same folder as engine.js, data.js, anim.js and hero.js)

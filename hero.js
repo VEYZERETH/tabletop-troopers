@@ -46,51 +46,123 @@ function hairStrand(m, points, widths, col) {
 const tattoo = (y,a) => Math.sin(a*3+y*17) + .7*Math.sin(y*29-a*5) > 1.05 ? INK : SKIN;
 function buildHero(renderer) {
   const make = f => { const m = new Mesh(); f(m); return renderer.upload(m); };
-  const cloth = () => CLOTH;
+  const cloth = [0.055,0.05,0.075], leather = [0.12,0.105,0.12];
+  const skinShade = [0.62,0.50,0.47], skinLight = [0.86,0.72,0.67];
   return {
+    // Anatomical torso: broad upper chest, defined rib cage, narrow waist and natural pelvis transition.
     torso: make(m => {
-      tube(m, [[0,.25],[.2,.24],[.45,.34],[.62,.42],[.73,.4],[.82,.13]], .62, (y,a,p) => {
-        const front = Math.sin(a) < -.5;
-        if (y > .36 && (front ? Math.abs(p[0]) > .13 : true)) return tattoo(y,a);
-        if (front && y < .42 && (Math.abs(p[0]) < .025 || y%.12 < .022)) return [.62,.5,.48];
-        return SKIN; });
-      tube(m, [[-.14,.3],[.04,.27],[.11,.26]], .75, cloth); }),
+      tube(m, [[0,.245],[.10,.255],[.20,.285],[.32,.335],[.45,.365],[.56,.405],[.66,.415],[.74,.375],[.81,.245],[.86,.145]], .72, (y,a,p) => {
+        const front = Math.sin(a) < -.48;
+        if (y > .34 && (front ? Math.abs(p[0]) > .14 : true)) return tattoo(y,a);
+        if (front && y > .22 && y < .38 && Math.abs(p[0]) < .025) return skinShade;
+        if (front && y > .40 && y < .68 && Math.abs(p[0]) < .018) return skinLight;
+        return SKIN;
+      }, 24);
+      // Pectoral and abdominal definition is subtle, not bodybuilder exaggeration.
+      ball(m,-.16,.49,-.205,.17,.115,.055,SKIN);
+      ball(m,.16,.49,-.205,.17,.115,.055,SKIN);
+      for (const y of [.315,.225]) {
+        m.box(0,y,-.205,.28,.012,.012,skinShade);
+      }
+      // Clavicle highlights and shoulder transitions.
+      for (const side of [-1,1]) {
+        m.box(side*.17,.695,-.225,.25,.018,.018,skinLight);
+        ball(m,side*.385,.66,0,.155,.155,.15,SKIN);
+      }
+      // Lower waist cloth remains part of Veyzereth's established outfit.
+      tube(m, [[-.16,.30],[-.04,.285],[.04,.275],[.12,.29]], .77, () => cloth, 20);
+      m.box(0,.10,-.29,.18,.045,.018,leather);
+    }),
+    neck: make(m => {
+      tube(m, [[-.10,.12],[-.035,.105],[.10,.115],[.20,.14]], .92, () => SKIN, 18);
+      for (const side of [-1,1]) ball(m,side*.08,.06,-.082,.035,.095,.045,skinShade);
+    }),
+    pelvis: make(m => {
+      tube(m, [[-.24,.25],[-.15,.29],[-.04,.30],[.055,.27]], .78, () => cloth, 20);
+      for (const side of [-1,1]) ball(m,side*.19,-.10,0,.13,.16,.15,leather);
+    }),
+    shoulder: make(m => {
+      ball(m,0,0,0,.165,.17,.16,SKIN);
+      tube(m, [[-.20,.12],[-.08,.15],[.06,.145]], 1, () => SKIN, 16);
+    }),
     head: make(m => {
-      tube(m, [[0,.09],[.16,.085]], 1, () => SKIN, 12);
-      ball(m, 0,.35,0, .2,.235,.21, SKIN); ball(m, 0,.24,-.05, .13,.11,.15, SKIN);
-      for (const x of [-.075,.075]) { m.box(x,.345,-.207, .072,.032,.012, [.98,.98,1]); m.box(x,.345,-.216, .018,.026,.006, [.7,.72,.78]);
-        m.box(x,.383,-.207, .09,.014,.016, [.35,.27,.28]); }
-      m.box(0,.27,-.215, .03,.07,.04, [.68,.55,.52]); m.box(0,.19,-.195, .08,.012,.012, [.45,.28,.3]);
-      // Smooth scalp cap, swept-back crown locks, controlled fringe and cheek-length side locks.
-      ball(m, 0,.405,.025, .222,.205,.23, [.91,.93,.97], .015);
+      // Jaw, chin, cheekbones and cranium are separate overlapping forms for a more human silhouette.
+      ball(m,0,.315,0,.188,.245,.185,SKIN);
+      ball(m,0,.165,-.045,.137,.125,.145,SKIN);
+      ball(m,-.125,.315,-.075,.078,.105,.105,SKIN);
+      ball(m,.125,.315,-.075,.078,.105,.105,SKIN);
+      // Ears with shallow inner detail.
+      for (const side of [-1,1]) {
+        ball(m,side*.19,.335,.005,.046,.082,.045,SKIN);
+        ball(m,side*.207,.34,-.012,.018,.044,.025,skinShade);
+      }
+      // Nose bridge, tip and nostril shadow.
+      ball(m,0,.292,-.176,.031,.076,.046,skinLight);
+      ball(m,0,.247,-.205,.046,.032,.046,SKIN);
+      for (const side of [-1,1]) ball(m,side*.026,.227,-.202,.012,.009,.012,skinShade);
+      // Eyes, eyelids and brows face the front (-Z).
+      for (const x of [-.073,.073]) {
+        ball(m,x,.365,-.164,.047,.024,.018,[.96,.96,.98]);
+        ball(m,x,.365,-.181,.014,.019,.009,[.33,.30,.34]);
+        m.box(x,.403,-.165,.082,.014,.022,[.30,.23,.25]);
+      }
+      m.box(0,.184,-.174,.075,.012,.014,[.48,.29,.30]);
+      // Scalp cap, layered fringe and temple locks retain the hairstyle the user liked.
+      ball(m,0,.445,.02,.218,.205,.225,[.91,.93,.97],.015);
       const pale=[.96,.97,1], shade=[.82,.85,.91], cool=[.88,.91,.96];
-      // The top layers flow from the hairline toward the back of the head.
       for (let i=0;i<5;i++) {
         const x=-.16+i*.08, bend=(i-2)*.012;
-        hairStrand(m, [[x,.535,-.055],[x*.86,.61,-.005],[x*.72,.59,.105+bend],[x*.54,.50,.235+bend]], [.038,.060,.043,.002], i%2 ? pale : cool);
+        hairStrand(m,[[x,.56,-.055],[x*.86,.635,-.005],[x*.72,.615,.105+bend],[x*.54,.525,.235+bend]],[.038,.060,.043,.002],i%2?pale:cool);
       }
-      // A separated, tapered fringe frames the forehead without hiding the eyes.
       for (let i=0;i<5;i++) {
         const x=-.16+i*.08, drift=(i-2)*.012;
-        hairStrand(m, [[x,.545,-.085],[x+drift,.515,-.16],[x+drift*1.3,.475,-.215],[x+drift*1.5,.435+(i%2)*.018,-.238]], [.036,.052,.035,.002], i%2 ? pale : shade);
+        hairStrand(m,[[x,.565,-.085],[x+drift,.535,-.16],[x+drift*1.3,.495,-.215],[x+drift*1.5,.455+(i%2)*.018,-.238]],[.036,.052,.035,.002],i%2?pale:shade);
       }
-      // Long temple locks soften the silhouette on both sides of the face.
       for (const side of [-1,1]) {
-        hairStrand(m, [[side*.17,.49,-.015],[side*.215,.40,-.055],[side*.235,.27,-.075],[side*.205,.125,-.055]], [.055,.064,.040,.002], pale);
-        hairStrand(m, [[side*.19,.45,.075],[side*.225,.36,.13],[side*.22,.245,.19],[side*.18,.17,.21]], [.042,.050,.032,.002], cool);
+        hairStrand(m,[[side*.17,.515,-.015],[side*.215,.425,-.055],[side*.235,.295,-.075],[side*.205,.145,-.055]],[.055,.064,.040,.002],pale);
+        hairStrand(m,[[side*.19,.475,.075],[side*.225,.385,.13],[side*.22,.265,.19],[side*.18,.19,.21]],[.042,.050,.032,.002],cool);
       }
-      // Short layered locks at the nape keep the rear profile finished.
       for (let i=0;i<4;i++) {
         const x=-.14+i*.093;
-        hairStrand(m, [[x,.48,.16],[x*1.12,.39,.22],[x*1.08,.27,.245],[x*.98,.20,.22]], [.045,.052,.032,.002], i%2 ? pale : shade);
+        hairStrand(m,[[x,.50,.16],[x*1.12,.41,.22],[x*1.08,.29,.245],[x*.98,.22,.22]],[.045,.052,.032,.002],i%2?pale:shade);
       }
     }),
-    thigh: make(m => tube(m, [[-.6,.21],[0,.2],[.06,.12]], 1, cloth, 14)),
-    shin: make(m => { tube(m, [[-.57,.25],[-.2,.23],[0,.21]], 1, cloth, 14); ball(m, 0,-.6,-.07, .1,.07,.19, [.5,.42,.4]); }),
-    arm: make(m => { ball(m, 0,0,0, .15,.15,.15, SKIN); tube(m, [[-.56,.085],[-.3,.125],[0,.13]], 1, tattoo, 14); }),
-    fore: make(m => { ball(m, 0,0,0, .088,.088,.088, SKIN); tube(m, [[-.56,.058],[-.18,.105],[0,.088]], 1, tattoo, 14);
-      ball(m, 0,-.63,0, .072,.09,.055, SKIN); m.box(0,-.74,-.015, .1,.07,.055, SKIN); }),
-    sash: make(m => m.quad([-.09,0,0],[.09,0,0],[.04,-1.1,0],[-.12,-1,0], CLOTH, [0,0,1]))
+    thigh: make(m => {
+      tube(m,[[-.62,.135],[-.52,.17],[-.35,.19],[-.16,.205],[0,.19],[.07,.15]],1,() => cloth,18);
+      ball(m,0,-.20,-.012,.155,.22,.17,leather);
+      // Knee seam and kneecap definition.
+      ball(m,0,-.55,-.055,.118,.105,.12,cloth);
+    }),
+    shin: make(m => {
+      tube(m,[[-.61,.105],[-.48,.12],[-.28,.145],[-.08,.125],[0,.115]],1,() => cloth,18);
+      ball(m,0,-.25,.045,.112,.18,.105,leather);
+      ball(m,0,-.61,-.095,.105,.075,.185,[.42,.36,.34]);
+    }),
+    arm: make(m => {
+      ball(m,0,-.05,0,.16,.16,.155,SKIN);
+      tube(m,[[-.58,.075],[-.46,.105],[-.30,.13],[-.12,.145],[0,.13]],1,() => SKIN,18);
+      ball(m,0,-.30,-.005,.125,.19,.125,SKIN);
+      ball(m,0,-.56,0,.095,.095,.095,skinShade);
+      // Fine tattoo bands stay restrained and follow the upper arm surface.
+      tube(m,[[-.45,.106],[-.40,.112]],1,() => INK,16);
+    }),
+    fore: make(m => {
+      ball(m,0,0,0,.095,.10,.095,SKIN);
+      tube(m,[[-.56,.055],[-.45,.075],[-.27,.096],[-.10,.105],[0,.09]],1,() => SKIN,18);
+      ball(m,0,-.60,0,.078,.082,.065,SKIN); // wrist
+      ball(m,0,-.69,-.018,.092,.105,.075,SKIN); // palm
+      // Four separate fingers and a thumb make the hands readable at game scale.
+      for (let i=0;i<4;i++) {
+        const x=(i-1.5)*.041, length=.105+((i===1||i===2)?.018:0);
+        ball(m,x,-.775,-.035,.019,.052,.021,SKIN);
+        ball(m,x,-.815-length*.25,-.035,.016,.036,.018,SKIN);
+      }
+      ball(m,.105,-.705,-.025,.023,.065,.024,SKIN);
+      ball(m,-.105,-.705,-.025,.023,.065,.024,SKIN);
+      // Subtle knuckle highlights.
+      for (let i=0;i<4;i++) ball(m,(i-1.5)*.041,-.735,-.081,.012,.014,.009,skinLight);
+    }),
+    sash: make(m => m.quad([-.09,0,0],[.09,0,0],[.04,-1.1,0],[-.12,-1,0],CLOTH,[0,0,1]))
   };
 }
 // Veyzereth's Fang: claw hilt, red eye, rough black spine, steel-green edges

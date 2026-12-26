@@ -75,6 +75,31 @@ function swordPoseAt(keys, time) {
 function swordTransform(v) {
   return M.mul(at(v[0],v[1],v[2]), at(0,0,0,v[3],v[4]));
 }
+// Five deliberately different two-handed Great Sword motions.
+// Coordinates are authored in chest space; progress runs from 0 (wind-up) to 1 (recovery).
+const GREAT_SWORD_MOVES = [
+  { // 1. Overhead Hack
+    impact:.47, body:[[0,0,0],[.16,-.12,-.18],[.48,.18,.25],[.70,.10,.10],[.88,0,.02],[1,0,0]],
+    keys:[[0,.22,.70,-.42,.22,1.35],[.16,.16,1.08,-.28,-.68,1.50],[.48,.17,.10,-.58,.95,1.12],[.70,-.12,-.10,-.55,1.15,.55],[.88,.02,.48,-.42,.58,.9],[1,.22,.70,-.42,.22,1.35]]
+  },
+  { // 2. Horizontal Cleave
+    impact:.45, body:[[0,0,0],[.16,-.05,-.34],[.45,.05,.46],[.70,.02,.20],[.88,0,.02],[1,0,0]],
+    keys:[[0,.22,.70,-.42,.22,1.35],[.16,.52,.68,-.30,-.12,-1.42],[.45,-.52,.48,-.72,.18,1.55],[.70,-.36,.32,-.55,.56,.82],[.88,.04,.48,-.42,.62,.98],[1,.22,.70,-.42,.22,1.35]]
+  },
+  { // 3. Reverse Cleave
+    impact:.46, body:[[0,0,0],[.15,-.05,.32],[.46,.08,-.43],[.70,.03,-.22],[.88,0,-.02],[1,0,0]],
+    keys:[[0,.22,.70,-.42,.22,1.35],[.15,-.48,.66,-.32,-.10,1.44],[.46,.50,.48,-.72,.16,-1.60],[.70,.34,.31,-.54,.50,-.84],[.88,-.04,.48,-.42,.58,-.96],[1,.22,.70,-.42,.22,1.35]]
+  },
+  { // 4. Rising Diagonal Slash
+    impact:.49, body:[[0,0,0],[.19,.08,-.28],[.49,-.10,.42],[.72,-.04,.22],[.89,0,.02],[1,0,0]],
+    keys:[[0,.22,.70,-.42,.22,1.35],[.19,-.42,.20,-.56,.98,-1.10],[.49,.40,1.14,-.42,-.72,.78],[.72,.42,1.05,-.32,-.48,.52],[.89,.02,.54,-.44,.52,1.02],[1,.22,.70,-.42,.22,1.35]]
+  },
+  { // 5. Heavy Finisher — longer loading phase and committed overhead impact
+    impact:.62, body:[[0,0,0],[.24,-.18,-.20],[.62,.24,.42],[.79,.12,.20],[.93,0,.03],[1,0,0]],
+    keys:[[0,.22,.70,-.42,.22,1.35],[.24,.08,1.20,-.20,-.92,1.68],[.43,.02,1.24,-.18,-.86,1.62],[.62,.12,.04,-.62,1.18,.95],[.79,-.18,-.12,-.58,1.30,.48],[.93,.02,.48,-.42,.58,.86],[1,.22,.70,-.42,.22,1.35]]
+  }
+];
+
 function stance(h, kind) {
   const active = h.swing > 0;
   const t = active ? swordClamp(1-h.swing) : 1;
@@ -82,15 +107,18 @@ function stance(h, kind) {
   const idleLow = [.04,.22,-.62,.85,0];
   let mainKeys, offKeys = null, second = [0,0,.25];
 
+  // Defensive weapon posture: blade crosses the centreline, ready to receive an impact.
+  if (h.blocking || h.parrying) {
+    const guardPose = h.parrying
+      ? [.02,.76,-.72,-.52,.30]
+      : [.04,.78,-.58,-.34,.12];
+    const gun = swordTransform(guardPose);
+    return {gun, gun2:null, right:move(gun,[0,0,.035]), left:move(gun,[0,0,.30])};
+  }
+
   if (kind === 'great') {
-    mainKeys = [
-      [0, ...idleGreat],
-      [.16,.36,1.00,-.30,-.22,.78],       // draw the blade high beside the shoulder
-      [.48,-.34,.44,-.74,.92,-.48],       // committed diagonal cut
-      [.69,-.46,.25,-.52,1.18,-1.02],    // let the weight travel through the target
-      [.87,.02,.57,-.43,.46,.38],        // recover without snapping
-      [1, ...idleGreat]
-    ];
+    const move = GREAT_SWORD_MOVES[Math.max(0,Math.min(4,h.attackIndex|0))];
+    mainKeys = move.keys;
   } else if (kind === 'low') {
     mainKeys = [
       [0, ...idleLow],
@@ -140,15 +168,17 @@ function stance(h, kind) {
     left: gun2 ? move(gun2,[0,0,.035]) : second && move(gun,second)
   };
 }
-// A flat, close-fitting diagonal mount: blade to the left shoulder, hilt to the right waist.
-// The local sword's broad face is rotated outward, so it reads clearly from behind.
+// A flat, close-fitting diagonal back mount. The hilt rises above the shoulder,
+// while the blade descends toward the opposite hip; the broad face turns outward.
 function swordBackMount(chest, weapon) {
-  const scale = weapon && weapon.name === "Veyzereth's Fang" ? .90 : .88;
+  // Weapon model's hilt is at +Z and its point is at -Z. Rotate +Z upward
+  // so the hilt sits above the shoulder and the blade tracks down to the opposite hip.
+  const scale = weapon && weapon.name === "Veyzereth's Fang" ? .82 : .84;
   const mount = [
-    0,0,1,0,
-    -.8,-.6,0,0,
-    .6,-.8,0,0,
-    0,.10,.235,1
+    0,0,1,0,       // local X points outward from the back
+    .90,-.42,0,0,  // local Y follows the back plane
+    .42,.90,0,0,   // local +Z (hilt end) points up and across the shoulder
+    .02,.72,.255,1 // close to spine, upper back, slightly outward
   ];
   const sizing = [scale,0,0,0, 0,scale,0,0, 0,0,scale,0, 0,0,0,1];
   return M.mul(chest, M.mul(mount, sizing));
@@ -156,9 +186,8 @@ function swordBackMount(chest, weapon) {
 // The torso joins the cut instead of leaving the arms to do all the work.
 function meleeBodyMotion(hold) {
   if (!hold || !hold.w || hold.w.type !== 'melee' || !(hold.swing > 0)) return {lean:0, twist:0};
-  const keys = [
-    [0,0,0], [.16,-.075,-.28], [.48,.12,.34], [.69,.075,.19], [.87,0,.025], [1,0,0]
-  ];
+  const profile = hold.w.look === 'great' ? GREAT_SWORD_MOVES[Math.max(0,Math.min(4,hold.attackIndex|0))] : null;
+  const keys = profile ? profile.body : [[0,0,0],[.16,-.075,-.28],[.48,.12,.34],[.69,.075,.19],[.87,0,.025],[1,0,0]];
   const pose = swordPoseAt(keys, swordClamp(1-hold.swing));
   return {lean:pose[0], twist:pose[1]};
 }
@@ -167,6 +196,10 @@ function grip(h, lean) {
   const w = h.w, long = !['pistol','melee'].includes(w.type);
   let at_ = long ? [.16,.55,-.32] : [.08,.74,-1.08], tip = h.pitch - lean, right = [0,-.15,.1], left = [-.05,-.2,.08];
   if (w.type === 'melee') return stance(h, w.look);
+  if (h.blocking || h.parrying) {
+    const P=[0,.72,0], gun=M.mul(M.mul(at(...P),at(0,0,0,h.parrying?tip-.12:tip+.28)),at(.03,-.16,-.60));
+    return {gun,right:move(gun,[0,-.10,.10]),left:move(gun,[0,-.12,.38])};
+  }
   if (long) left = w.type === 'launcher' ? [0,-.12,-.55] : [0,-.05,Math.max(-.6, .2-w.look[1]-.15)];
   const busy = Math.sin(Math.PI*h.reload);          // reload: left hand fetches a magazine
   tip -= busy*.35;
@@ -184,18 +217,22 @@ function drawPerson(r, parts, p, o, headTurn, headTilt, hold) {
   const attack = meleeBodyMotion(hold);
   const chest = M.mul(root, at(0,0,0,o.lean+attack.lean,(o.twist||0)+attack.twist));
   const legs = M.mul(root, at(0,0,0,0,o.hipYaw||0));
+  if(parts.pelvis) r.mesh(parts.pelvis, M.mul(root,at(0,-.05,0)));
   r.mesh(parts.torso, chest);
-  r.mesh(parts.head, M.mul(chest, at(0,.8,0,o.tilt ?? headTilt,headTurn-(o.twist||0))));
+  if(parts.neck) r.mesh(parts.neck, M.mul(chest,at(0,.68,0)));
+  r.mesh(parts.head, M.mul(chest, at(0,.88,0,o.tilt ?? headTilt,headTurn-(o.twist||0))));
   const g = hold && (hold.fist ? {right:hold.right, left:hold.left} : grip(hold, o.lean));
   for (const [x,h,k,a,e] of [[-1,o.hl,o.kl,o.al,o.el],[1,o.hr,o.kr,o.ar,o.er]]) {
     const thigh = M.mul(legs, at(x*.2,0,0,h));
     r.mesh(parts.thigh, thigh); r.mesh(parts.shin, M.mul(thigh, at(0,-.55,0,k)));
+    const sh = [x*.48,.69,0];
+    if(parts.shoulder) r.mesh(parts.shoulder, M.mul(chest,at(...sh)));
     const target = g && (x < 0 ? g.left : g.right);
     if (target) {
-      const sh = [x*.46,.72,0], q = reach(sh, target, x);
+      const q = reach(sh, target, x);
       r.mesh(parts.arm, M.mul(chest, aim(sh,q.elbow))); r.mesh(parts.fore, M.mul(chest, aim(q.elbow,q.hand)));
     } else {
-      const arm = M.mul(chest, at(x*.52,.72,0,a));
+      const arm = M.mul(chest, at(x*.51,.68,0,a));
       r.mesh(parts.arm, arm); r.mesh(parts.fore, M.mul(arm, at(0,-.55,0,e)));
     }
   }

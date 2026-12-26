@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GYLPH Stage 2 Character Preview</title><style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:linear-gradient(#87cfe6,#dfe9ed 65%,#75818b);font-family:system-ui}canvas{width:100%;height:100%;display:block}#label{position:fixed;top:12px;left:14px;color:#15232d;background:#ffffffbd;padding:10px 14px;border-radius:10px;font-weight:700}
+</style></head><body><div id="label">GYLPH · Stage 2 character / Fang mount / Aura preview</div><canvas id="view"></canvas>
+<script src="engine.js"></script><script src="data.js"></script><script src="anim.js"></script><script src="hero.js"></script>
+<script>
+const canvas=document.getElementById('view');
+const renderer=new Renderer(canvas);
+const hero=buildHero(renderer);
+const fangData=WEAPONS.find(w=>w.name==="Veyzereth's Fang");
+const weaponMesh=new Mesh();bladeModel(weaponMesh,fangData);const fang=renderer.upload(weaponMesh);
+const aura=buildFlames(renderer,[.48,.20,.82]);
+const ringMesh=new Mesh();for(let i=0;i<64;i++){const a=i/64*Math.PI*2,b=(i+1)/64*Math.PI*2,pt=(r,t)=>[Math.cos(t)*r,.015,Math.sin(t)*r];ringMesh.quad(pt(.48,a),pt(.48,b),pt(.62,b),pt(.62,a),[.55,.28,.88],[0,-.2,0]);}const ring=renderer.upload(ringMesh);
+const floor=new Mesh();floor.box(0,-.13,0,12,.14,12,[.36,.41,.46]);const ground=renderer.upload(floor);
+const p={x:0,y:0,z:0,yaw:0,grounded:true,running:false,slide:0,roll:0,flying:false,crouched:false};
+let phase=0;
+function render(now){phase=now/1000;renderer.begin([2.7,2.5,5.8],[0,1.0,0],120,1);renderer.mesh(ground);
+ const pose=targetPose(p,phase*.6,0);pose.lean=Math.sin(phase*1.5)*.018;pose.twist=Math.sin(phase)*.025;
+ const body=drawPerson(renderer,hero,p,pose,0,0,null);renderer.mesh(fang,swordBackMount(body.chest,fangData));
+ for(let i=0;i<3;i++){const a=phase*(i===1?-.82:1.2)+i*2.08;const w=1.02-i*.12,h=1+.06*Math.sin(phase*10+i);renderer.glow(aura[i%2],M.mul(at(Math.cos(a)*.06,-.06,Math.sin(a)*.06,0,a),[w,0,0,0,0,h,0,0,0,0,w,0,0,0,0,1]),.27);}
+ renderer.glow(ring,M.mul(at(0,.025,0,0,phase*.42),[1.22,0,0,0,0,.035,0,0,0,0,1.22,0,0,0,0,1]),.35);
+}
+render(1350);
+</script></body></html>

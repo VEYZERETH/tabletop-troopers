@@ -1,5 +1,26 @@
 # GYLPH — Master Game Vision & Staged Build Roadmap
 
+> **Current build:** v0.18.1 — Stage 2 combat-feel/defence and distinct Primal Rage presentation.  
+> **Confirmed by the user:** Stage 1 inventory entry point is visible and opens correctly.  
+> **Development rule:** Every patch must preserve the complete long-term GYLPH vision. Do not remove working guns, cars, movement, map, customisation or other prototype assets unless they conflict with a confirmed core rule. Mark original suggestions separately from approved requirements.
+
+## Stage 2 implementation status (v0.18.1)
+
+- More human-proportioned player mesh: shaped chest/waist/pelvis, neck, shoulder transitions, jaw/cheeks, nose, ears, fingers, knuckles, knees and calves. Existing white layered hairstyle and clothing identity are preserved.
+- Five distinct Great Sword/Fang attack profiles: Overhead Hack, Horizontal Cleave, Reverse Cleave, Rising Diagonal Slash and Heavy Finisher. A shuffled five-move bag prevents an immediate repeat and uses a heavier, slower duration. The Great Sword and Veyzereth's Fang share the heavy profile because both are configured as `look: great`.
+- Back mount rotation corrected so the weapon's hilt-end points upward above the shoulder and its blade angles down across the back. Mount size/position remain tunable after the user's live visual review.
+- Mobile Block (hold) and Parry (tap) controls added, with keyboard F/G support. Firearm bracing, melee weapon guard and unarmed hand guard have different poses.
+- Prototype defence: five consecutive blocked hits trigger a two-second GuardBreak; normal block reduces incoming NPC damage; a short initial block window gives Perfect Block; a separate timed Parry cancels one incoming hit and pushes/staggers the attacker. These are local prototype rules, not yet server-authoritative multiplayer combat.
+- Aura visuals now use independently rotating flame veils, a pulsing ground ring, a second Pressure Aura ring and rising aura fragments. Colour continues to use the existing Red/Blue/White choices.
+- Tiger Fist Primal Rage is visually separate from Aura: red/orange hand-claw pressure streaks, predatory glowing eyes, rising body-vapour and a heartbeat-pulsing status chip. When both are active, they layer separately; Primal Rage does not become a recoloured Aura shell. The visual is based on the documented Primal Rage enhancement state; Predator Exhaustion remains a separate post-effect debuff.
+- Inventory schema upgraded to v2 with profile-scoped saves and future-ready stacks for ammunition, materials/parts (including screws), consumables, trade goods, products and currency, plus armour/equipment/quest-item collections and wearable slots (helmet/chest/gloves/boots/accessory). The current HUD still displays the equipped firearm's loaded magazine; a full reserve-ammo pickup/shop/crafting economy is a later integration task.
+- Veyzereth's Fang stays bound to the Veyzereth profile. It cannot be purchased, crafted, looted or removed. The current browser build is single-player/local-storage; true exclusivity in multiplayer must be enforced by server-side player identity and entitlement, never by client storage alone.
+
+**Stage 2 verification:** JavaScript syntax checks, inventory migration/ownership/slot/stack/armour tests and model/profile geometry checks passed. A full live gameplay test is still required in the user's GitHub project because the source upload does not include all runtime dependencies referenced by `index.html`.
+
+---
+
+
 ## Stage 1.1 — Inventory visibility correction (v0.17.1)
 
 The initial v0.17.0 inventory entry point was only the small weapon/ammo text label. This was too subtle for mobile. v0.17.1 adds a dedicated **Inventory** button beside that label and keeps the label as a secondary shortcut.
@@ -70,6 +91,8 @@ The GTA comparison is a breadth target (open-world freedom, vehicles, activities
 ## 5. Weapon and equipment economy
 
 - Catalogue and personal inventory are separate. A catalogue entry is not owned by default.
+- Inventory is a general item container, not a weapon-only menu: ammunition/reserves, crafting materials and parts (including screws), helmets/armour, equipment/accessories, consumables, products, trade goods, currency and quest/special items all belong here.
+- Only equipped weapons are carried; wearable armour/equipment uses defined gear slots. Ammunition reserves are separate from the ammunition already loaded in a weapon's magazine.
 - A player may equip/use only weapons they own. Weapons are acquired by purchase, crafting, quest rewards or loot.
 - Crafting requires gathered materials and appropriate crafting stations/professions. The archive describes blacksmiths, forges, materials, crafting quality/durability, profession mastery and selling creations.
 - Only equipped weapons are physically carried/usable. Unequipped owned weapons remain in inventory/storage.
@@ -117,17 +140,20 @@ The GTA comparison is a breadth target (open-world freedom, vehicles, activities
 **Goal:** Owned items only; equipment is authoritative.
 - Add persistent owned-weapon inventory, separate from catalogue.
 - Seed the prototype player with G17 and Veyzereth's Fang only; keep all other gun/melee definitions in catalogue but locked until acquired.
-- Equip firearm and melee slots from owned inventory; reject arbitrary/unowned selection.
+- Equip at most one firearm/heavy ranged weapon and at most one melee weapon at a time; reject a second weapon in the same slot category and any unowned selection.
 - Preserve Fang as unique, bound and non-tradeable.
-- Create inventory UI and stable item IDs/schema for later crafting/shop/loot integration.
+- Create inventory UI and stable item IDs/schema for later crafting/shop/loot integration; include ammo, materials/parts, armour, equipment, consumables, products, trade goods, currency and quest items.
 **Acceptance:** Reload preserves ownership/equipment; unowned catalogue weapons cannot be equipped; Fang cannot be removed; equipped firearm/melee are the only carried weapons.
 
-### Stage 2 — Combat feel and defensive foundation
-- Weapon-specific five-move Great Sword/Fang combo with weight, anticipation, impact, follow-through and recovery.
-- Correct Fang back mount orientation and attachment.
-- Add weapon block, unarmed block, guard charges, guard break, perfect block and first-pass parry.
-- Keep five-hit base guard; data-drive bonuses and attack guard damage.
-**Acceptance:** Each attack has distinct silhouette/timing; block consumes charges predictably; perfect block is timing-based; weapon/unarmed defence animations match equipment.
+### Stage 2 — Combat feel, character presentation and defence
+- Improve the player mesh toward a recognisably human low-poly RPG character: natural proportions, anatomy, hands, face, joints, clothing and movement. Keep the approved hair design.
+- Refine the three-state Aura presentation, including flowing/pulsing flame layers, pressure rings and style-aware effects as the combat styles arrive.
+- Weapon-specific five-move Great Sword/Fang combo with weight, anticipation, impact, follow-through, recovery and controlled random selection.
+- Correct Fang back mount orientation: hilt above shoulder, blade down diagonally, close to the back.
+- Add firearm bracing, weapon block, unarmed block, guard capacity/break, perfect block and a separate timing-based parry.
+- Keep five-hit base guard; data-drive martial/Aura bonuses, guard pressure, unblockables and future weapon-specific defence.
+- Preserve the three distinct combat pillars: Gylph, Martial Arts and Weapon Users. Do not implement the detailed Tiger Fist/Deadly Steps/Iron Body M1 identities as a generic Great Sword sequence.
+**Acceptance:** Five visibly distinct Great Sword/Fang strikes; no immediate repeated move in the random cycle; back mount orientation is confirmed visually; human model remains compatible with NPC rigs; firearm/melee/fist guards display correctly; block/guard-break/perfect-block/parry behaviours pass in the prototype test mode; Aura motion is visible without excessive mobile effects.
 
 ### Stage 3 — Contextual mobile HUD and vehicle controls
 - HUD states for exploration, firearm, melee, martial arts/Gylph, vehicle and menus.

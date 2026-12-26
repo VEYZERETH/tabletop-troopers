@@ -16,7 +16,7 @@ p{margin:4px 0;font-size:.85rem}
 #full{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 8px);border:0;border-radius:8px;padding:8px 10px;background:#22303ccc;color:#fff}
 #bars{width:150px;font-size:.7rem}
 #bars div{margin:3px 0;height:8px;background:#0004;border-radius:4px}
-#bars i{display:block;height:100%;border-radius:4px}
+#bars i{display:block;height:100%;border-radius:4px}#guardRow{display:flex;align-items:center;gap:7px;margin-top:3px;font-size:.65rem;color:#22303c;font-weight:700}#guardTrack{width:110px;height:6px;border-radius:4px;background:#0003;overflow:hidden}#guard{display:block;width:100%;height:100%;background:#36a58c;border-radius:4px}#guardCount{min-width:30px}
 [data-act]{position:fixed;width:68px;height:68px;border-radius:50%;border:2px solid #fff;background:#22303c99;color:#fff;font:600 .8rem system-ui;touch-action:none;user-select:none}
 [data-act].on{background:#e8732c}
 .pop{position:fixed;transform:translate(-50%,-50%);color:#fff;text-shadow:0 0 3px #000;pointer-events:none}
@@ -24,6 +24,8 @@ p{margin:4px 0;font-size:.85rem}
 #ammo{margin:4px 0 0;font-weight:700;white-space:pre;pointer-events:auto}
 #inventoryButton{pointer-events:auto;touch-action:manipulation;position:relative;z-index:7;margin-top:4px;padding:7px 12px;min-height:34px;border:1px solid #ffffffbb;border-radius:8px;background:#22303cdd;color:#fff;font:700 .78rem system-ui;box-shadow:0 2px 5px #0003}
 #inventoryButton:active{background:#b8862b;color:#17202a}
+#combatStatus{display:inline-block;margin-top:4px;padding:4px 9px;border:1px solid #ff8c61;border-radius:7px;background:#5d1718e8;color:#ffe1c5;font-size:.68rem;font-weight:800;letter-spacing:.06em;text-shadow:0 1px 2px #000;box-shadow:0 0 12px #f43b2855;animation:predatorPulse .72s ease-in-out infinite alternate}
+#combatStatus[hidden]{display:none}@keyframes predatorPulse{from{filter:brightness(.88);transform:scale(1)}to{filter:brightness(1.2);transform:scale(1.025)}}
 [data-act=jet]{left:16px;bottom:230px}[data-act=jump]{left:100px;bottom:230px}
 [data-act=fire]{right:28px;bottom:44px;width:96px;height:96px;background:#c0392bcc}
 [data-act=reload]{right:16px;bottom:170px}[data-act=swap]{right:16px;bottom:254px}[data-act=camera]{right:16px;bottom:338px}[data-act=melee]{right:16px;bottom:422px}[data-act=slide]{right:100px;bottom:170px}[data-act=crouch]{right:100px;bottom:254px}[data-act=free]{right:100px;bottom:338px}
@@ -44,7 +46,7 @@ p{margin:4px 0;font-size:.85rem}
 [data-act=s0]{left:calc(50% + -171px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}[data-act=s1]{left:calc(50% + -113px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}[data-act=s2]{left:calc(50% + -55px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}[data-act=s3]{left:calc(50% + 3px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}[data-act=s4]{left:calc(50% + 61px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}[data-act=s5]{left:calc(50% + 119px);top:132px;width:52px;height:52px;font-size:.6rem;background:#b5531fcc}
 [data-act][hidden]{display:none}
 [data-act=aura]{left:100px;bottom:314px;background:#7a3fb0cc}@media (orientation:landscape){[data-act=aura]{left:268px;bottom:36px}}
-[data-act=roll]{left:16px;bottom:146px}@media (orientation:landscape){[data-act=roll]{left:268px;bottom:204px}}
+[data-act=roll]{left:16px;bottom:146px}[data-act=block]{right:16px;bottom:506px;background:#285b58dd}[data-act=parry]{right:100px;bottom:506px;background:#87612add}@media (orientation:landscape){[data-act=roll]{left:268px;bottom:204px}[data-act=block]{right:24px;bottom:36px}[data-act=parry]{right:108px;bottom:36px}}
 #stick{display:none;position:fixed;width:110px;height:110px;margin:-55px;border-radius:50%;background:#fff4;pointer-events:none}
 #stick i{position:absolute;left:30px;top:30px;width:50px;height:50px;border-radius:50%;background:#fffc}
 #dot{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px;pointer-events:none;z-index:2;color:#fff;background:none!important}
@@ -60,7 +62,7 @@ p{margin:4px 0;font-size:.85rem}
 #inventory .inv-item{padding:10px;border:1px solid #ffffff44;border-radius:9px;background:#ffffff12;color:#fff;text-align:left;min-height:70px}
 #inventory .inv-item.equipped{border:2px solid #e8bd55;background:#b8862b33}
 #inventory .inv-item small{display:block;opacity:.75;margin-top:4px}
-#inventory .inv-close{padding:8px 12px;border:0;border-radius:8px;background:#d0a34b;color:#17202a;font-weight:700}
+#inventory .inv-close{padding:8px 12px;border:0;border-radius:8px;background:#d0a34b;color:#17202a;font-weight:700}#inventory .inv-category{margin-top:12px;padding:10px;border:1px solid #ffffff24;border-radius:9px;background:#ffffff08}#inventory .inv-category p{color:#d3dce4;margin:4px 0;font-size:.78rem;white-space:normal}#inventory .inv-category h3{margin:0 0 4px}#inventory .inv-empty{display:block;color:#9eabb7;margin-top:6px}#inventory .inv-stack-list{margin:5px 0 0;padding-left:18px;font-size:.82rem}
 [data-act=scope]{left:16px;bottom:398px}@media (orientation:landscape){[data-act=scope]{left:268px;bottom:120px}}
 </style>
 </head>
@@ -69,7 +71,7 @@ p{margin:4px 0;font-size:.85rem}
 <header><p id="info"></p><div id="bars">
 <div title="Health"><i id="hp" style="background:#d9433b"></i></div>
 <div title="Stamina"><i id="st" style="background:#f2c230"></i></div>
-<div title="Jetpack fuel"><i id="fu" style="background:#e8732c"></i></div></div><div id="bars"><div title="Aura"><i id="au" style="background:#a45be0"></i></div></div><div id="weaponHudRow"><p id="ammo">G17</p><button id="inventoryButton" type="button" aria-label="Open weapon inventory">Inventory</button></div></header>
+<div title="Jetpack fuel"><i id="fu" style="background:#e8732c"></i></div></div><div id="bars"><div title="Aura"><i id="au" style="background:#a45be0"></i></div><div id="guardRow"><span>GUARD</span><span id="guardTrack"><i id="guard"></i></span><span id="guardCount">5/5</span></div></div><div id="weaponHudRow"><p id="ammo">G17</p><button id="inventoryButton" type="button" aria-label="Open weapon inventory">Inventory</button></div><div id="combatStatus" role="status" aria-live="polite" hidden></div></header>
 <div id="dot"></div><div id="scope" hidden></div><div id="armory" hidden></div><section id="inventory" hidden></section><div id="stick"><i></i></div>
 <button data-act="jet">Jetpack</button>
 <button data-act="jump">Jump</button>
@@ -79,7 +81,7 @@ p{margin:4px 0;font-size:.85rem}
 <button data-act="free">Look</button>
 <button data-act="fire">Fire</button><button data-act="reload">Reload</button>
 <button data-act="melee">Melee</button><button data-act="swap">Switch</button>
-<button data-act="nade">Grenade</button><button data-act="use" hidden>Drive</button><button data-act="scope">Scope</button><button data-act="roll">Roll</button><button data-act="aura">Aura</button><button data-act="s0" hidden></button><button data-act="s1" hidden></button><button data-act="s2" hidden></button><button data-act="s3" hidden></button><button data-act="s4" hidden></button><button data-act="s5" hidden></button><button id="map">Map</button><canvas id="mapview" hidden></canvas>
+<button data-act="nade">Grenade</button><button data-act="use" hidden>Drive</button><button data-act="scope">Scope</button><button data-act="roll">Roll</button><button data-act="aura">Aura</button><button data-act="block" aria-label="Hold to block">Block</button><button data-act="parry" aria-label="Tap for a timed parry">Parry</button><button data-act="s0" hidden></button><button data-act="s1" hidden></button><button data-act="s2" hidden></button><button data-act="s3" hidden></button><button data-act="s4" hidden></button><button data-act="s5" hidden></button><button id="map">Map</button><canvas id="mapview" hidden></canvas>
 <button id="gear">Settings</button>
 <div id="panel" hidden><p>Drag any button to move it. Tap one, then change its size.</p>
 <label>Button size<input id="size" type="range" min="48" max="130"></label>

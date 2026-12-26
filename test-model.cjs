@@ -1,0 +1,12 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const ctx={console,Math};vm.createContext(ctx);
+for(const f of ['engine.js','anim.js','hero.js','data.js']) vm.runInContext(fs.readFileSync(__dirname+'/'+f,'utf8'),ctx,{filename:f});
+assert.strictEqual(vm.runInContext('GREAT_SWORD_MOVES.length',ctx),5);
+assert.deepStrictEqual(Array.from(vm.runInContext('GREAT_SWORD_MOVES.map(x=>x.impact)',ctx)),[.47,.45,.46,.49,.62]);
+const mount=Array.from(vm.runInContext(`swordBackMount([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],{name:"Veyzereth's Fang"})`,ctx));
+assert(Math.abs(mount[8]/.82-.42)<1e-6 && Math.abs(mount[9]/.82-.90)<1e-6,'Fang hilt axis should point upward');
+const result=vm.runInContext(`(()=>{const r={upload:m=>m,mesh:()=>{}};const h=buildHero(r);const o=targetPose({grounded:true},0,0);const body=drawPerson(r,h,{x:0,y:0,z:0,yaw:0,grounded:true},o,0,0,null);return {vertices:h.torso.data.length,body:!!body.chest,parts:Object.keys(h)}})()`,ctx);
+assert(result.vertices>5000 && result.body && result.parts.includes('neck') && result.parts.includes('pelvis'));
+const npc=vm.runInContext(`(()=>{const r={upload:m=>m,mesh:()=>{}};const parts=buildParts(r);const o=targetPose({grounded:true},0,0);return drawPerson(r,parts,{x:0,y:0,z:0,yaw:0,grounded:true},o,0,0,null)})()`,ctx);
+assert(npc.chest,'Legacy NPC rig remains compatible with the revised drawPerson');
+console.log('Stage 2 model/animation checks: PASS (5 Great Sword profiles, five impact timings, hilt-up back mount transform, detailed player model meshes, legacy NPC rig compatibility)');

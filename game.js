@@ -1,7 +1,7 @@
 'use strict';
 (() => {
   const $ = id => document.getElementById(id), canvas = $('view'), info = $('info');
-  const inventory = new PlayerInventory(WEAPONS);
+  const inventory = new PlayerInventory(WEAPONS,{profileId:'veyzereth',isMainCharacter:true});
   let foeParts, match = null, near, pickups = [], kit, renderer, land, parts, world, pose, phase = 0, turn = 0, tilt = 0;
   const build = () => {
     renderer = new Renderer(canvas); world = buildWorld();
@@ -15,7 +15,7 @@
     if (bi >= 0 && inventory.owns(melee)) arms.blade = bi;
   };
   applyEquippedLoadout();
-  let dummy, spark, flash = 0, mark = 0, impact;
+  let dummy, spark, auraShards = {}, auraRings = {}, rageClaws = null, rageVapor = null, rageEyes = null, ragePulse = null, bleedMarks = null, flash = 0, mark = 0, impact;
   const solidMesh = f => { const m = new Mesh(); f(m); return renderer.upload(m); };
   const buildArms = () => {
     for (const w of WEAPONS) gunMesh[w.name] = solidMesh(m => {
@@ -60,6 +60,64 @@
     for (const c in AURA) flames[c] = buildFlames(renderer, AURA[c].rgb);
     hero = buildHero(renderer); tiger = solidMesh(tigerHead);
     spark = solidMesh(m => m.box(0,-.12,0, .24,.24,.24, [1,.85,.2]));
+    for (const c in AURA) {
+      const rgb=AURA[c].rgb;
+      auraShards[c]=solidMesh(m => {
+        m.cone(0,-.12,0,.085,.32,rgb,.012,6);
+        m.tri([0,.25,0],[.11,-.08,0],[-.11,-.08,0],rgb,[0,0,.2]);
+      });
+      auraRings[c]=solidMesh(m => {
+        const inner=.48, outer=.62, y=.015, sides=48;
+        for(let i=0;i<sides;i++) {
+          const a=i/sides*Math.PI*2,b=(i+1)/sides*Math.PI*2;
+          const point=(r,t)=>[Math.cos(t)*r,y,Math.sin(t)*r];
+          m.quad(point(inner,a),point(inner,b),point(outer,b),point(outer,a),rgb,[0,-.2,0]);
+        }
+      });
+    }
+    // Primal Rage is a martial buff, NOT another Aura skin. Its signature is
+    // red claw pressure at the hands, predatory eyes and rising body-vapour.
+    rageClaws=solidMesh(m=>{
+      const red=[.95,.12,.10],hot=[1,.48,.16],bright=[1,.78,.34];
+      for(let i=0;i<3;i++){
+        const x=(i-1)*.145,lean=(i-1)*.028;
+        m.quad([x-.032,-.20,0],[x+.025,-.16,0],[x+.092+lean,.25,-.012],[x+.035+lean,.19,-.012],red,[x,.02,.2]);
+        m.tri([x+.035+lean,.19,-.012],[x+.092+lean,.25,-.012],[x+.115+lean,.34,-.018],bright,[x,.02,.2]);
+        m.quad([x-.012,-.08,.012],[x+.022,-.04,.012],[x+.060+lean,.18,0],[x+.025+lean,.14,0],hot,[x,.04,.2]);
+      }
+    });
+    rageVapor=solidMesh(m=>{
+      const c=[.92,.22,.12],c2=[1,.48,.20];
+      m.cone(-.10,-.10,0,.055,.42,c,.004,5);
+      m.cone(.08,-.04,-.02,.045,.34,c2,.003,5);
+      m.tri([-.10,.32,0],[-.04,.06,0],[-.02,.48,-.02],c2,[0,.12,.1]);
+      m.tri([.08,.27,-.02],[.12,.03,0],[.20,.40,-.03],c,[.08,.12,.1]);
+    });
+    rageEyes=solidMesh(m=>{
+      const red=[1,.055,.035],gold=[1,.42,.10];
+      m.box(-.075,-.005,0,.052,.026,.014,red);
+      m.box(.075,-.005,0,.052,.026,.014,red);
+      m.box(-.075,.018,-.004,.044,.008,.009,gold);
+      m.box(.075,.018,-.004,.044,.008,.009,gold);
+    });
+    ragePulse=solidMesh(m=>{
+      const inner=.47,outer=.53,y=0,sides=48,col=[.95,.16,.08];
+      for(let i=0;i<sides;i++){
+        const a=i/sides*Math.PI*2,b=(i+1)/sides*Math.PI*2;
+        const point=(r,t)=>[Math.cos(t)*r,y,Math.sin(t)*r];
+        m.quad(point(inner,a),point(inner,b),point(outer,b),point(outer,a),col,[0,-.2,0]);
+      }
+    });
+    // Tiger Fist's Bleed is an enemy debuff, so show claw wounds on the target
+    // rather than wrapping the target in Aura-like energy.
+    bleedMarks=solidMesh(m=>{
+      const deep=[.58,.035,.045],bright=[.92,.12,.10];
+      for(let i=0;i<3;i++){
+        const x=(i-1)*.105;
+        m.quad([x-.028,-.18,0],[x+.018,-.15,0],[x+.082,.18,-.004],[x+.035,.15,-.004],deep,[x,0,.12]);
+        m.tri([x+.035,.15,-.004],[x+.082,.18,-.004],[x+.105,.25,-.006],bright,[x,0,.12]);
+      }
+    });
   };
   const note = (point, text) => {
     const el = document.createElement('b'); el.className = 'pop'; el.textContent = text;
@@ -119,8 +177,114 @@
     }
     kick = Math.min(.07, kick + w.recoil); shake = Math.max(shake, w.recoil*1.5);
   };
+  // Stage 2 combat presentation and defensive state. These values are prototype-tunable.
+  const DEFENSE_CONFIG = {guardBreakHits:5, guardBreakSeconds:2, guardRegenDelay:3, parryWindow:.24, parryCooldown:.82, parryRecovery:.42, blockDamageScale:.28};
+  const defenseState = {blockHeld:false,blocking:false,perfectBlockTimer:0,parryTimer:0,parryCooldown:0,parryRecovery:0,guardHits:0,guardBreak:0,guardDelay:0,guardRegen:0};
+  const meleeAction = {active:false,move:0,elapsed:0,duration:0,impactAt:0,hitDone:false};
+  let greatSwordBag=[];
+  const nextGreatSwordMove = () => {
+    if (!greatSwordBag.length) {
+      greatSwordBag=[0,1,2,3,4];
+      for(let i=greatSwordBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[greatSwordBag[i],greatSwordBag[j]]=[greatSwordBag[j],greatSwordBag[i]];}
+      if (greatSwordBag[greatSwordBag.length-1] === nextGreatSwordMove.last) greatSwordBag.reverse();
+    }
+    const n=greatSwordBag.pop(); nextGreatSwordMove.last=n; return n;
+  };
+  const beginGreatSwordAttack = weapon => {
+    const move=nextGreatSwordMove(), base=move===4?1.48:1.22;
+    meleeAction.active=true; meleeAction.move=move; meleeAction.elapsed=0;
+    meleeAction.duration=base*1.08;
+    meleeAction.impactAt=[.47,.45,.46,.49,.62][move]; meleeAction.hitDone=false;
+    arms.swing=0; arms.cool=meleeAction.duration;
+    play('melee');
+  };
+  const moveCombatTarget = (target, distance) => {
+    if(!target) return;
+    const dx=target.x-p.x,dz=target.z-p.z,q=Math.hypot(dx,dz)||1;
+    const x=target.x+dx/q*distance,z=target.z+dz/q*distance;
+    if(!hit({x,y:target.y,z},world.solids,2.4)){target.x=x;target.z=z;}
+    target.cool=Math.max(target.cool||0,.8);target.seen=0;
+  };
+  const resolveGreatSwordHit = weapon => {
+    const move=meleeAction.move, forward=[-Math.sin(p.yaw),-Math.cos(p.yaw)];
+    const ranges=[weapon.range,weapon.range+.15,weapon.range,weapon.range+.25,weapon.range+.35];
+    const arcs=[.38,.20,.20,.34,.48], damageScale=[.92,1,1.02,1.08,1.42], knock=[1.1,1.15,1.2,1.45,2.2];
+    let landed=0;
+    for(const g of targets){
+      const dx=g.x-p.x,dz=g.z-p.z,q=Math.hypot(dx,dz);
+      if(g.dead||q>ranges[move]||Math.abs(g.y-p.y)>2.4) continue;
+      const facing=(dx*forward[0]+dz*forward[1])/(q||1);
+      if(facing<arcs[move]) continue;
+      damage(g,weapon.damage*damageScale[move]*power(fighter,colour),[g.x,g.y+1.8,g.z]);
+      moveCombatTarget(g,knock[move]); landed++;
+    }
+    if(landed&&move===4){shake=Math.max(shake,.24);stop=Math.max(stop,.025);}
+    note([p.x+forward[0]*1.5,p.y+1.8,p.z+forward[1]*1.5],['OVERHEAD','CLEAVE','REVERSE','RISING','FINISHER'][move]);
+  };
+  const tickMeleeAction = dt => {
+    if(!meleeAction.active) return;
+    meleeAction.elapsed+=dt;
+    const progress=Math.min(1,meleeAction.elapsed/meleeAction.duration);
+    if(!meleeAction.hitDone&&progress>=meleeAction.impactAt){
+      meleeAction.hitDone=true;
+      const w=BLADES[arms.blade]; if(w) resolveGreatSwordHit(w);
+    }
+    if(progress>=1){meleeAction.active=false;arms.cool=Math.max(arms.cool,.18);}
+  };
+  const startParry = () => {
+    if(ride||!match||defenseState.parryCooldown>0||defenseState.parryRecovery>0||defenseState.guardBreak>0||meleeAction.active) return;
+    defenseState.blocking=false; defenseState.parryTimer=DEFENSE_CONFIG.parryWindow;
+    defenseState.parryCooldown=DEFENSE_CONFIG.parryCooldown; play('reload');
+  };
+  const tickDefense = dt => {
+    const d=defenseState;
+    d.parryCooldown=Math.max(0,d.parryCooldown-dt);
+    d.perfectBlockTimer=Math.max(0,d.perfectBlockTimer-dt);
+    d.parryRecovery=Math.max(0,d.parryRecovery-dt);
+    d.guardBreak=Math.max(0,d.guardBreak-dt);
+    d.guardDelay=Math.max(0,d.guardDelay-dt);
+    if(d.parryTimer>0){
+      d.parryTimer=Math.max(0,d.parryTimer-dt);
+      if(d.parryTimer===0) d.parryRecovery=DEFENSE_CONFIG.parryRecovery;
+    }
+    d.blocking=!!(d.blockHeld&&!ride&&d.guardBreak<=0&&d.guardHits<DEFENSE_CONFIG.guardBreakHits&&d.parryTimer<=0&&d.parryRecovery<=0&&!meleeAction.active&&!(fighter&&fighter.feral));
+    if(d.guardDelay<=0&&d.guardHits>0){
+      d.guardRegen+=dt;
+      if(d.guardRegen>=1.15){d.guardHits--;d.guardRegen=0;}
+    } else d.guardRegen=0;
+  };
+  const applyIncomingDefense = (enemy, amount) => {
+    if(amount<=0) return 0;
+    const d=defenseState;
+    if(d.parryTimer>0){
+      d.parryTimer=0;d.parryRecovery=0;d.guardHits=0;d.guardDelay=0;
+      if(enemy){enemy.stuck=Math.max(enemy.stuck||0,.85);enemy.shot=0;moveCombatTarget(enemy,2.8);}
+      note([p.x,p.y+2,p.z],'PERFECT PARRY');play('reload');shake=Math.max(shake,.18);
+      return 0;
+    }
+    if(d.blocking){
+      if(d.perfectBlockTimer>0){
+        d.perfectBlockTimer=0;d.guardDelay=DEFENSE_CONFIG.guardRegenDelay;
+        if(enemy){enemy.stuck=Math.max(enemy.stuck||0,.35);moveCombatTarget(enemy,1.55);}
+        note([p.x,p.y+2,p.z],'PERFECT BLOCK');play('reload');shake=Math.max(shake,.10);
+        return amount*.08;
+      }
+      d.guardHits++;d.guardDelay=DEFENSE_CONFIG.guardRegenDelay;d.guardRegen=0;
+      const reduced=amount*DEFENSE_CONFIG.blockDamageScale;
+      if(d.guardHits>=DEFENSE_CONFIG.guardBreakHits){
+        d.guardBreak=DEFENSE_CONFIG.guardBreakSeconds;d.blockHeld=false;d.blocking=false;
+        note([p.x,p.y+1.8,p.z],'GUARD BROKEN');play('hit');shake=Math.max(shake,.20);
+        return amount*.65;
+      }
+      return reduced;
+    }
+    d.guardHits=0;d.guardDelay=0;
+    return amount;
+  };
+
   const combat = (eye, dir, head, dt) => {
     tickArms(arms, dt);
+    tickMeleeAction(dt);
     if (input.melee) { const was = arms.knife; arms.knife = !was && !arms.tiger; arms.tiger = was; arms.reload = 0; arms.cool = .2; play('reload'); }
     if (input.swap) {
       if (arms.knife) {
@@ -134,18 +298,23 @@
     }
     if (input.reload && !arms.knife) { startReload(arms); play('reload'); }
     input.swap = input.reload = input.melee = false;
-    if (input.fire && arms.knife && !arms.swing && !arms.cool) {
-      const w = BLADES[arms.blade]; arms.swing = 1/w.rate; play('melee');
-      const f = [-Math.sin(p.yaw), -Math.cos(p.yaw)];
-      for (const g of targets) { const dx = g.x-p.x, dz = g.z-p.z, q = Math.hypot(dx,dz);
-        if (!g.dead && q < w.range && Math.abs(g.y-p.y) < 2 && (dx*f[0]+dz*f[1])/(q||1) > .4) damage(g, w.damage*power(fighter,colour), [g.x,2,g.z]); }
+    if (input.fire && arms.knife && !meleeAction.active && !arms.swing && !arms.cool) {
+      const w = BLADES[arms.blade];
+      if(w && w.look==='great') beginGreatSwordAttack(w);
+      else {
+        arms.swing = 1/w.rate; play('melee');
+        const f = [-Math.sin(p.yaw), -Math.cos(p.yaw)];
+        for (const g of targets) { const dx = g.x-p.x, dz = g.z-p.z, q = Math.hypot(dx,dz);
+          if (!g.dead && q < w.range && Math.abs(g.y-p.y) < 2 && (dx*f[0]+dz*f[1])/(q||1) > .4) damage(g, w.damage*power(fighter,colour), [g.x,2,g.z]); }
+      }
     } else if (input.fire && !arms.knife && !arms.tiger && tryFire(arms)) fire(eye, dir, head);
     for (const g of targets) if (g.dead) { g.dead = Math.max(0, g.dead-dt); if (!g.dead) g.hp = 100; }
   };
   const scene = (eye, yaw, pitch, gunAt, dt) => {
     for (const g of survival() ? [] : targets) if (!g.dead) renderer.mesh(dummy, at(g.x,g.y,g.z));
     const w = arms.knife ? BLADES[arms.blade] : GUNS[arms.i];
-    const swing = arms.swing ? arms.swing*w.rate*1.6 - .5 : 0;
+    const attackProgress=meleeAction.active?Math.min(1,meleeAction.elapsed/meleeAction.duration):0;
+    const swing = meleeAction.active ? 1-attackProgress : (arms.swing ? arms.swing*w.rate*1.6 - .5 : 0);
     const hold = input.third && gunAt ? gunAt
       : M.mul(M.mul(at(...eye,0,yaw), at(0,0,0,pitch)), at(.28,-.3-(arms.reload ? .25 : 0),-.75,swing+(arms.reload ? -.7 : 0)));
     if (!arms.tiger) renderer.mesh(gunMesh[w.name], hold);
@@ -196,8 +365,10 @@
   const pickGun = i => {
     const weapon = GUNS[i];
     if (!weapon || !inventory.owns(weapon.name)) { note([p.x,p.y+2,p.z], 'Not owned'); return; }
+    const equipped = inventory.equip(weapon.name);
+    if (!equipped.ok || equipped.slot !== 'firearm') { note([p.x,p.y+2,p.z], 'Cannot equip'); return; }
     arms.i = i; arms.knife = false; arms.tiger = false; arms.reload = 0;
-    $('armory').hidden = true; $('inventory').hidden = true; play('reload');
+    $('armory').hidden = true; $('inventory').hidden = true; renderInventory(); play('reload');
   };
   const equipInventoryItem = name => {
     const result = inventory.equip(name);
@@ -214,8 +385,8 @@
   };
   const renderInventory = () => {
     const panel = $('inventory');
-    panel.innerHTML = '<div class="inv-head"><h3>Weapon Inventory</h3><button class="inv-close" id="inventoryClose">Close</button></div>' +
-      '<p>Owned weapons only. Catalogue weapons must be acquired before they can be equipped.</p>';
+    panel.innerHTML = '<div class="inv-head"><h3>Inventory</h3><button class="inv-close" id="inventoryClose">Close</button></div>' +
+      '<p>Weapons, ammunition, materials, armour, equipment, consumables and trade goods are being brought into this shared inventory.</p>';
     for (const kind of ['firearm','melee']) {
       const title = document.createElement('h3'); title.textContent = kind === 'firearm' ? 'Firearms' : 'Melee weapons'; panel.appendChild(title);
       const grid = document.createElement('div'); grid.className = 'inv-grid';
@@ -229,6 +400,38 @@
         b.onclick = () => equipInventoryItem(w.name); grid.appendChild(b);
       }
       panel.appendChild(grid);
+    }
+    const extra=[
+      ['Ammunition','ammo','Loose ammunition is stored here. Magazine counts remain visible beside the equipped weapon.'],
+      ['Materials & Parts','materials','Ores, wood, leather, screws, gears, cloth and crafting components.'],
+      ['Consumables','consumables','Food, health items, repair kits, ammunition packs and temporary-use items.'],
+      ['Products & Trade Goods','tradeGoods','Items collected, manufactured, purchased or carried for sale and trade.'],
+      ['Other Products','products','General products and useful items acquired in the world.'],
+      ['Currency','currency','Coins and other accepted forms of payment.']
+    ];
+    for(const [title,category,description] of extra){
+      const section=document.createElement('div');section.className='inv-category';
+      const h=document.createElement('h3');h.textContent=title;
+      const p=document.createElement('p');p.textContent=description;
+      section.append(h,p);
+      const entries=inventory.stackEntries(category);
+      const list=document.createElement('ul');list.className='inv-stack-list';
+      for(const [name,amount] of entries){const li=document.createElement('li');li.textContent=`${name} × ${amount}`;list.appendChild(li);}
+      if(category==='ammo'&&!arms.knife){
+        const active=GUNS[arms.i];
+        if(active){const li=document.createElement('li');li.textContent=`${active.name} loaded magazine: ${arms.ammo[arms.i]} / ${active.mag}`;list.appendChild(li);}
+      }
+      if(list.children.length)section.appendChild(list);
+      else {const empty=document.createElement('small');empty.className='inv-empty';empty.textContent='Nothing stored here yet.';section.appendChild(empty);}
+      if(category==='ammo'){const hint=document.createElement('small');hint.className='inv-empty';hint.textContent='Reserve ammunition stacks will be added through pickups, merchants and crafting.';section.appendChild(hint);}
+      panel.appendChild(section);
+    }
+    for(const [title,category] of [['Armour & Equipment','armour'],['Equipment & Accessories','equipment'],['Quest & Special Items','questItems']]){
+      const section=document.createElement('div');section.className='inv-category';
+      const h=document.createElement('h3');h.textContent=title;section.appendChild(h);
+      const items=inventory.listItems(category);
+      const p=document.createElement('p');p.textContent=items.length?items.map(x=>x.name).join(' · '):'Helmets, chest armour, gloves, boots, accessories, quest objects, keys and relics will appear here as they are acquired.';
+      section.appendChild(p);panel.appendChild(section);
     }
     const close = panel.querySelector('#inventoryClose');
     if (close) close.onclick = () => { panel.hidden = true; };
@@ -316,16 +519,65 @@
   };
   const sized = (x,y,z,w,h,yaw=0) => M.mul(at(x,y,z,0,yaw), [w,0,0,0, 0,h,0,0, 0,0,w,0, 0,0,0,1]);
   const drawAura = () => {
-    const f = fighter;
-    if (shot) { const k = shot.big*(1+(2-shot.life));
-      renderer.mesh(tiger, sized(...shot.pos, k, k, Math.atan2(-shot.d[0], -shot.d[2])));
-      renderer.glow(flames.white[0], sized(shot.pos[0], shot.pos[1]-k, shot.pos[2], k, k*.6, clock*9), .35); }
-    if (f.charge || f.charging) { const [fx,fz] = forward(), k = .25+f.big*.25;
-      renderer.glow(flames.white[1], sized(p.x+fx*1.5, p.y+1.3-k, p.z+fz*1.5, k, k*.6, clock*12), .8); }
-    if ((!f.aura && !f.rage) || input.view === 2 || ride) return;
-    const big = f.aura === 2 ? 1.45 : 1, c = flames[f.aura ? colour : 'red'];
-    for (let i = 0; i < 2; i++) { const flick = 1+Math.sin(clock*(17+i*6))*.1;
-      renderer.glow(c[i], sized(p.x, p.y, p.z, big*(1-i*.16), big*flick, clock*(i ? -2.6 : 1.7)), i ? .34 : .24); }
+    const f=fighter;
+    if(shot){const k=shot.big*(1+(2-shot.life));
+      renderer.mesh(tiger,sized(...shot.pos,k,k,Math.atan2(-shot.d[0],-shot.d[2])));
+      renderer.glow(flames.white[0],sized(shot.pos[0],shot.pos[1]-k,shot.pos[2],k,k*.6,clock*9),.35);}
+    if(f.charge||f.charging){const [fx,fz]=forward(),k=.25+f.big*.25;
+      renderer.glow(flames.white[1],sized(p.x+fx*1.5,p.y+1.3-k,p.z+fz*1.5,k,k*.6,clock*12),.8);}
+    if(input.view===2||ride)return;
+
+    // AURA: continuous, enveloping energy around the whole character.
+    // This branch is independent from Primal Rage below.
+    if(f.aura){
+      const key=flames[colour]?colour:'red',layer=flames[key],ring=auraRings[key],shard=auraShards[key];
+      const pressure=f.aura===2,intensity=pressure?1.48:1,pulse=1+.07*Math.sin(clock*(pressure?13:8));
+      for(let i=0;i<3;i++){
+        const direction=i===1?-1:1,rate=(i===0?1.2:i===1?-.82:1.65),angle=clock*rate+i*2.08;
+        const x=p.x+Math.cos(angle)*(.07+i*.035),z=p.z+Math.sin(angle)*(.07+i*.035);
+        const model=layer[i%2],width=intensity*pulse*(i===2?.78:1.02-i*.12),height=intensity*(1+.06*Math.sin(clock*10+i));
+        renderer.glow(model,sized(x,p.y-.06+(i===2?.12:0),z,width,height,angle*direction),pressure?.38:.24);
+      }
+      if(ring){
+        renderer.glow(ring,sized(p.x,p.y+.025,p.z,pressure?1.75:1.22,.035,clock*.42),pressure?.48:.30);
+        if(pressure)renderer.glow(ring,sized(p.x,p.y+.04,p.z,2.05+.12*Math.sin(clock*6),.022,-clock*.28),.24);
+      }
+      if(shard)for(let i=0;i<8;i++){
+        const a=clock*(.62+(i%3)*.16)+i*Math.PI/4;
+        const rise=(clock*(.42+(i%2)*.12)+i*.19)%1;
+        const radius=.48+Math.sin(clock*2+i)*.08;
+        const x=p.x+Math.cos(a)*radius,z=p.z+Math.sin(a)*radius,y=p.y+.25+rise*1.65;
+        renderer.glow(shard,sized(x,y,z,.42,.36,a+Math.PI/2),pressure?.44:.27);
+      }
+    }
+
+    // PRIMAL RAGE: physical predator-state presentation. It deliberately does
+    // not reuse Aura's flame veils or Aura-colour ring. If both are active, the
+    // claw/eye/vapour layer sits on top of Aura as a separate martial buff.
+    if(f.rage&&rageClaws&&rageVapor&&rageEyes){
+      const pulse=.72+.20*(.5+.5*Math.sin(clock*12.5));
+      const yaw=p.yaw,rx=Math.cos(yaw),rz=-Math.sin(yaw),fx=-Math.sin(yaw),fz=-Math.cos(yaw);
+      for(const side of [-1,1]){
+        const hx=p.x+rx*side*.43+fx*.17,hz=p.z+rz*side*.43+fz*.17;
+        renderer.glow(rageClaws,sized(hx,p.y+1.12,hz,.72,.82,yaw+side*.12+Math.sin(clock*8+side)*.10),pulse);
+      }
+      // Eyes only glow during the predator state, making the face readable at a glance.
+      renderer.glow(rageEyes,at(p.x+fx*.19,p.y+1.94,p.z+fz*.19,0,yaw),.72+.18*Math.sin(clock*13));
+      // Short rising wisps of body vapour; unlike Aura these appear in bursts
+      // around the shoulders and fade as they rise.
+      for(let i=0;i<4;i++){
+        const a=clock*(.75+(i%2)*.28)+i*Math.PI/2;
+        const rise=(clock*(.72+(i%2)*.13)+i*.23)%1;
+        const radius=.34+Math.sin(clock*5+i)*.035;
+        const x=p.x+Math.cos(a)*radius,z=p.z+Math.sin(a)*radius;
+        renderer.glow(rageVapor,sized(x,p.y+.78+rise*.92,z,.25,.42,a+Math.PI/2),.22*(1-rise)+.06);
+      }
+      // A chest-height heartbeat pulse is reserved for Primal Rage + Aura.
+      if(f.aura&&ragePulse){
+        const beat=Math.pow(Math.max(0,Math.sin(clock*12.5)),5);
+        renderer.glow(ragePulse,sized(p.x,p.y+1.18,p.z,.78+beat*.16,.04,yaw),.20+beat*.22);
+      }
+    }
   };
   $('colour').onchange = e => colour = e.target.value;
   const set = (el, key, value) => { if (el[key] !== value) el[key] = value; };
@@ -334,6 +586,8 @@
     match = newMatch(mode, level, minutes); near = near || makeGrid(world.solids);
     props = makeProps(world.solids); nades = []; booms = []; stock = 3; kick = 0;
     Object.assign(p, newPlayer()); Object.assign(arms, newArms()); applyEquippedLoadout(); pickups = []; pose = null; fighter = newFighter(); rides = makeRides(world.solids); ride = null;
+    Object.assign(defenseState,{blockHeld:false,blocking:false,perfectBlockTimer:0,parryTimer:0,parryCooldown:0,parryRecovery:0,guardHits:0,guardBreak:0,guardDelay:0,guardRegen:0});
+    Object.assign(meleeAction,{active:false,move:0,elapsed:0,duration:0,impactAt:0,hitDone:false}); greatSwordBag=[];
     targets.length = 0;
     if (mode === 'free') targets.push(...makeTargets());
     else for (let i = 0; i < 3; i++) targets.push(spawnEnemy(level, p, near));
@@ -348,8 +602,9 @@
       }
       const d = (p.roll > 0 ? 0 : defence(fighter)) * tickEnemy(e, p, match.level, dt, world.solids, near);
       if (e.shot > .07) play('rifle');
-      if (d && ride) hitRide(ride, e.rocket ? 30 : d, e.rocket);
-      else if (d) { p.health = Math.max(0, p.health-d); document.body.classList.add('ouch');
+      const incoming=d?applyIncomingDefense(e,d):0;
+      if (incoming && ride) hitRide(ride, e.rocket ? 30 : incoming, e.rocket);
+      else if (incoming) { p.health = Math.max(0, p.health-incoming); document.body.classList.add('ouch');
         setTimeout(() => document.body.classList.remove('ouch'), 150); if (navigator.vibrate) navigator.vibrate(40); }
       if (e.stuck > 4) targets[i] = spawnEnemy(match.level, p, near);
     }
@@ -373,11 +628,28 @@
       const o = targetPose(e, e.phase, 1), W = GUNS.find(g => g.name === (e.rocket ? 'RPG-7' : 'AK-47'));
       const {gun} = drawPerson(renderer, foeParts, e, o, 0, 0, {w:W, pitch:0, swing:0, reload:0});
       renderer.mesh(gunMesh[W.name], gun);
+      if(e.bleed>0&&bleedMarks){
+        const faceYaw=Math.atan2(-(p.x-e.x),-(p.z-e.z));
+        const markPlace=M.mul(at(e.x,e.y+1.02,e.z,0,faceYaw),at(0,0,-.255));
+        renderer.glow(bleedMarks,markPlace,.22+Math.min(5,e.bleed)*.075);
+      }
       if (e.shot > 0) renderer.mesh(spark, M.mul(gun, at(0,0,-1.5)));
     }
   };
   try { build(); buildArms(); } catch (e) { info.textContent = 'Graphics could not start: ' + e.message; return; }
   const p = newPlayer(), input = makeInput(canvas);
+  const bindHoldControl=(selector,onDown,onUp)=>{
+    const el=document.querySelector(selector);if(!el)return;
+    const release=e=>{if(e)e.preventDefault();onUp();el.classList.remove('on');};
+    el.addEventListener('pointerdown',e=>{e.preventDefault();if(el.setPointerCapture)el.setPointerCapture(e.pointerId);onDown();el.classList.add('on');});
+    el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release);el.addEventListener('lostpointercapture',release);
+  };
+  bindHoldControl('[data-act=block]',()=>{defenseState.blockHeld=true;defenseState.perfectBlockTimer=.16;},()=>{defenseState.blockHeld=false;defenseState.perfectBlockTimer=0;});
+  const parryButton=document.querySelector('[data-act=parry]');
+  if(parryButton)parryButton.addEventListener('pointerdown',e=>{e.preventDefault();if(parryButton.setPointerCapture)parryButton.setPointerCapture(e.pointerId);startParry();parryButton.classList.add('on');});
+  if(parryButton)for(const ev of ['pointerup','pointercancel','lostpointercapture'])parryButton.addEventListener(ev,()=>parryButton.classList.remove('on'));
+  window.addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='KeyF'){defenseState.blockHeld=true;defenseState.perfectBlockTimer=.16;}if(e.code==='KeyG')startParry();});
+  window.addEventListener('keyup',e=>{if(e.code==='KeyF'){defenseState.blockHeld=false;defenseState.perfectBlockTimer=0;}});
   canvas.addEventListener('webglcontextlost', e => e.preventDefault());
   canvas.addEventListener('webglcontextrestored', () => { build(); buildArms(); });
   $('full').onclick = () => {
@@ -391,6 +663,7 @@
     const paused = EDITING || !match || match.over;
     const real = paused ? 0 : Math.max(0, Math.min((now-last)/1000, .05)); last = now;
     const dt = stop > 0 ? real*.2 : real;
+    tickDefense(real);
     stop = Math.max(0, stop-real); shake *= Math.exp(-9*real); landed = Math.max(0, landed-real);
     if (p.roll > 0) p.roll -= dt;
     if (input.roll && !ride && p.grounded && !paused) { input.slide = true; rolling = true; }
@@ -482,7 +755,7 @@
       bodyYaw += Math.atan2(Math.sin(p.yaw-bodyYaw), Math.cos(p.yaw-bodyYaw))*(1-Math.exp(-16*dt));
       o.lean += Math.sin(clock*2.2)*.025;                                   // breathing
       const k = landed/.25; o.hl += .7*k; o.hr += .7*k; o.kl -= 1.4*k; o.kr -= 1.4*k;   // landing
-      let hold = {w:W, pitch, swing: arms.swing*W.rate, reload: arms.reload ? 1-arms.reload/W.reload : 0};
+      let hold = {w:W,pitch,swing:meleeAction.active?1-Math.min(1,meleeAction.elapsed/meleeAction.duration):arms.swing*W.rate,reload:arms.reload?1-arms.reload/W.reload:0,attackIndex:meleeAction.move,blocking:defenseState.blocking,parrying:defenseState.parryTimer>0};
       // legs follow the way you move while the chest keeps aiming
       let way = Math.atan2(-vel[0], -vel[1]) - bodyYaw; way = Math.atan2(Math.sin(way), Math.cos(way));
       const moving = Math.hypot(...vel) > 1.5 && p.grounded;
@@ -490,6 +763,16 @@
       hipYaw += ((moving ? Math.max(-1, Math.min(1, way)) : 0) - hipYaw)*(1-Math.exp(-10*dt));
       o.hipYaw = hipYaw; o.bob = moving ? Math.abs(Math.cos(phase))*.09 : 0; o.twist = moving ? Math.sin(phase)*.16 : 0;
       if (arms.tiger) hold = tigerPose(fighter, o, clock);
+      if(defenseState.blocking||defenseState.parryTimer>0){
+        if(arms.tiger){
+          hold={fist:true,blocking:defenseState.blocking,parrying:defenseState.parryTimer>0,
+            right:[.27,.86,-.42],left:[-.27,.86,-.42]};
+        } else if(arms.knife){
+          hold={w:W,pitch,swing:0,attackIndex:0,blocking:defenseState.blocking,parrying:defenseState.parryTimer>0};
+        } else {
+          hold={w:W,pitch,swing:0,reload:0,blocking:defenseState.blocking,parrying:defenseState.parryTimer>0};
+        }
+      }
       if (p.roll > 0 || p.slide > 0 && arms.tiger) hold = null;
       if (p.roll > 0) Object.assign(o, {hl:1.6, kl:-2.1, hr:1.6, kr:-2.1, al:1.2, ar:1.2, el:1.8, er:1.8});
       const body = drawPerson(renderer, hero, {...p, yaw:bodyYaw + (fighter.spin ? fighter.spin*Math.PI*4 : 0)}, o, Math.max(-1.4, Math.min(1.4, turn)), pitch*.6, hold);
@@ -509,9 +792,17 @@
     drawAura();
     input.third = wasThird;
     $('hp').style.width = p.health+'%'; $('st').style.width = p.stamina+'%'; $('fu').style.width = p.fuel+'%';
+    const guardBar=$('guard'),guardLabel=$('guardCount');
+    if(guardBar)guardBar.style.width=(100*(1-defenseState.guardHits/DEFENSE_CONFIG.guardBreakHits))+'%';
+    if(guardLabel)guardLabel.textContent=defenseState.guardBreak>0?'BROKEN':`${DEFENSE_CONFIG.guardBreakHits-defenseState.guardHits}/${DEFENSE_CONFIG.guardBreakHits}`;
+    const blockButton=document.querySelector('[data-act=block]');
+    if(blockButton){blockButton.disabled=defenseState.guardBreak>0||defenseState.guardHits>=DEFENSE_CONFIG.guardBreakHits;blockButton.hidden=!!ride;blockButton.textContent=defenseState.guardBreak>0?'Guard':(defenseState.guardHits>=DEFENSE_CONFIG.guardBreakHits?'Recover':'Block');}
+    const parryButton=document.querySelector('[data-act=parry]');if(parryButton)parryButton.hidden=!!ride;
+    const combatStatus=$('combatStatus');
+    if(combatStatus){combatStatus.hidden=!(fighter&&fighter.rage>0);combatStatus.textContent=(fighter&&fighter.rage>0)?'PRIMAL RAGE · PREDATOR MOMENTUM':'';}
     frames++;
     if (now-since > 500) {
-      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.17.1' + (ride ? ', vehicle ' + Math.ceil(ride.hp) + '%' : '') + ', grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
+      info.textContent = areaAt(p.x,p.z) + ', ' + Math.round(frames*1000/(now-since)) + ' fps, v0.18.1' + (ride ? ', vehicle ' + Math.ceil(ride.hp) + '%' : '') + ', grenades ' + stock + (survival() ? '  |  ' + clockText(match.left) + '  |  Kills ' + match.kills : '');
       frames = 0; since = now;
     }
     requestAnimationFrame(loop);
